@@ -1,0 +1,524 @@
+from __future__ import annotations
+
+from collections.abc import Callable, Mapping, Sequence
+from time import monotonic
+from types import TracebackType
+from typing import TYPE_CHECKING, Any, cast
+
+if TYPE_CHECKING:
+    import httpx
+from . import models
+from .common import Payload, Photo, Protocol, Query, Webhooks, _segment, decode
+from .transport import (
+    LogEntry,
+    Logger,
+    Middleware,
+    Sender,
+    httpx_transport,
+    stdlib_transport,
+)
+
+Request = Callable[..., Any]
+
+
+class Health:
+    def __init__(self, request: Request) -> None:
+        self._request = request
+
+    def live(
+        self,
+    ) -> dict[str, Any]:
+        return cast(dict[str, Any], self._request("GET", "/healthz"))
+
+    def ready(
+        self,
+    ) -> dict[str, Any]:
+        return cast(dict[str, Any], self._request("GET", "/readyz"))
+
+
+class Capabilities:
+    def __init__(self, request: Request) -> None:
+        self._request = request
+
+    def get(
+        self,
+    ) -> models.Capabilities:
+        return cast(models.Capabilities, self._request("GET", "/v1/capabilities"))
+
+
+class Languages:
+    def __init__(self, request: Request) -> None:
+        self._request = request
+
+    def list(
+        self,
+    ) -> models.LanguageList:
+        return cast(models.LanguageList, self._request("GET", "/v1/languages"))
+
+
+class Members:
+    def __init__(self, request: Request) -> None:
+        self._request = request
+
+    def upsert(self, id: str, profile: Payload) -> models.MemberResult:
+        return cast(
+            models.MemberResult,
+            self._request("PUT", f"/v1/members/{_segment(id)}", body=profile),
+        )
+
+    def upsert_batch(self, items: Sequence[Payload]) -> models.BatchResult:
+        return cast(
+            models.BatchResult,
+            self._request("PUT", "/v1/members", body={"items": items}),
+        )
+
+    def touch_batch(self, external_ids: Sequence[str]) -> models.ActivityResult:
+        return cast(
+            models.ActivityResult,
+            self._request("POST", "/v1/activity", body={"external_ids": external_ids}),
+        )
+
+    def touch(self, id: str) -> dict[str, Any]:
+        return cast(
+            dict[str, Any], self._request("POST", f"/v1/members/{_segment(id)}/active")
+        )
+
+    def deactivate(self, id: str) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request("POST", f"/v1/members/{_segment(id)}/deactivate"),
+        )
+
+    def restore(self, id: str) -> dict[str, Any]:
+        return cast(
+            dict[str, Any], self._request("POST", f"/v1/members/{_segment(id)}/restore")
+        )
+
+    def reinstate(self, id: str) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request("POST", f"/v1/members/{_segment(id)}/reinstate"),
+        )
+
+    def remove(self, id: str, reason: str) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request(
+                "DELETE", f"/v1/members/{_segment(id)}", query={"reason": reason}
+            ),
+        )
+
+
+class Feed:
+    def __init__(self, request: Request) -> None:
+        self._request = request
+
+    def list(
+        self, id: str, filters: Query | None = None, request_ref: str | None = None
+    ) -> models.FeedPage:
+        return cast(
+            models.FeedPage,
+            self._request(
+                "GET",
+                f"/v1/members/{_segment(id)}/feed",
+                query=filters,
+                headers={"X-Feed-Request-Ref": request_ref},
+            ),
+        )
+
+
+class Likes:
+    def __init__(self, request: Request) -> None:
+        self._request = request
+
+    def create(self, like: Payload, action_ref: str | None = None) -> models.LikeResult:
+        return cast(
+            models.LikeResult,
+            self._request(
+                "POST", "/v1/likes", body=like, headers={"X-Action-Ref": action_ref}
+            ),
+        )
+
+    def withdraw(
+        self, sender: str, to: str, action_ref: str | None = None
+    ) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request(
+                "DELETE",
+                f"/v1/likes/{_segment(to)}",
+                query={"from": sender},
+                headers={"X-Action-Ref": action_ref},
+            ),
+        )
+
+    def undo_dislike(
+        self, sender: str, to: str, action_ref: str | None = None
+    ) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request(
+                "DELETE",
+                f"/v1/dislikes/{_segment(to)}",
+                query={"from": sender},
+                headers={"X-Action-Ref": action_ref},
+            ),
+        )
+
+    def dislike(self, sender: str, to: str) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request("POST", "/v1/dislikes", body={"from": sender, "to": to}),
+        )
+
+    def dislike_batch(self, items: Sequence[Payload]) -> dict[str, Any]:
+        return cast(
+            dict[str, Any], self._request("POST", "/v1/dislikes", body={"items": items})
+        )
+
+    def list(self, id: str, limit: int | None = None) -> models.LikePage:
+        return cast(
+            models.LikePage,
+            self._request(
+                "GET", f"/v1/members/{_segment(id)}/likes", query={"limit": limit}
+            ),
+        )
+
+
+class Matches:
+    def __init__(self, request: Request) -> None:
+        self._request = request
+
+    def list(self, id: str) -> models.MatchPage:
+        return cast(
+            models.MatchPage,
+            self._request("GET", f"/v1/members/{_segment(id)}/matches"),
+        )
+
+    def end(
+        self, match_id: str, by: str, erase: bool = False, cooldown_days: int = 30
+    ) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request(
+                "DELETE",
+                f"/v1/matches/{_segment(match_id)}",
+                query={"by": by, "erase": erase, "cooldown_days": cooldown_days},
+            ),
+        )
+
+    def clear_history(self, match_id: str, actor: str) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request(
+                "POST", f"/v1/matches/{_segment(match_id)}/clear", body={"as": actor}
+            ),
+        )
+
+
+class Messages:
+    def __init__(self, request: Request) -> None:
+        self._request = request
+
+    def send(self, match_id: str, message: Payload) -> models.Message:
+        return cast(
+            models.Message,
+            self._request(
+                "POST", f"/v1/matches/{_segment(match_id)}/messages", body=message
+            ),
+        )
+
+    def list(
+        self,
+        match_id: str,
+        actor: str,
+        before: str | None = None,
+        limit: int | None = None,
+    ) -> models.MessagePage:
+        return cast(
+            models.MessagePage,
+            self._request(
+                "GET",
+                f"/v1/matches/{_segment(match_id)}/messages",
+                query={"as": actor, "before": before, "limit": limit},
+            ),
+        )
+
+    def mark_read(self, match_id: str, actor: str, up_to: str) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request(
+                "POST",
+                f"/v1/matches/{_segment(match_id)}/read",
+                body={"as": actor, "up_to": up_to},
+            ),
+        )
+
+
+class Events:
+    def __init__(self, request: Request) -> None:
+        self._request = request
+
+    def list(self, after: int = 0, limit: int = 100) -> models.EventPage:
+        return cast(
+            models.EventPage,
+            self._request("GET", "/v1/events", query={"after": after, "limit": limit}),
+        )
+
+
+class Moderation:
+    def __init__(self, request: Request) -> None:
+        self._request = request
+
+    def block(self, sender: str, to: str, erase: bool = False) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request(
+                "POST", "/v1/blocks", body={"from": sender, "to": to, "erase": erase}
+            ),
+        )
+
+    def report(
+        self, sender: str, to: str, reason: str, comment: str = ""
+    ) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request(
+                "POST",
+                "/v1/reports",
+                body={"from": sender, "to": to, "reason": reason, "comment": comment},
+            ),
+        )
+
+
+class Photos:
+    def __init__(self, request: Request) -> None:
+        self._request = request
+
+    def create_check(
+        self, ref: str, lang: str, return_url: str, photos: Sequence[Payload]
+    ) -> models.PhotoCheck:
+        return cast(
+            models.PhotoCheck,
+            self._request(
+                "POST",
+                "/v1/photo-checks",
+                body={
+                    "ref": ref,
+                    "lang": lang,
+                    "return_url": return_url,
+                    "photos": photos,
+                },
+            ),
+        )
+
+    def get_check(self, id: str) -> models.PhotoCheck:
+        return cast(
+            models.PhotoCheck, self._request("GET", f"/v1/photo-checks/{_segment(id)}")
+        )
+
+    def browse(self, viewer: str, peer: str, key: str) -> Photo:
+        return cast(
+            Photo,
+            self._request(
+                "GET",
+                f"/v1/members/{_segment(viewer)}/photos/{_segment(peer)}/{_segment(key)}",
+            ),
+        )
+
+
+class Commerce:
+    def __init__(self, request: Request) -> None:
+        self._request = request
+
+    def catalog(
+        self,
+    ) -> dict[str, Any]:
+        return cast(dict[str, Any], self._request("GET", "/v1/commerce/catalog"))
+
+    def balance(
+        self,
+    ) -> dict[str, Any]:
+        return cast(dict[str, Any], self._request("GET", "/v1/commerce/balance"))
+
+    def quote(self, member: str, sku: str, quantity: int) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request(
+                "POST",
+                "/v1/commerce/quotes",
+                body={"member": member, "sku": sku, "quantity": quantity},
+            ),
+        )
+
+    def order(self, quote_id: str, external_order_ref: str) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request(
+                "POST",
+                "/v1/commerce/orders",
+                body={"quote_id": quote_id, "external_order_ref": external_order_ref},
+            ),
+        )
+
+    def grants(self, id: str) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request("GET", f"/v1/members/{_segment(id)}/entitlements"),
+        )
+
+    def incognito(self, id: str) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request("GET", f"/v1/members/{_segment(id)}/incognito"),
+        )
+
+    def set_incognito(self, id: str, enabled: bool) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request(
+                "PUT",
+                f"/v1/members/{_segment(id)}/incognito",
+                body={"enabled": enabled},
+            ),
+        )
+
+    def boost(self, id: str) -> dict[str, Any]:
+        return cast(
+            dict[str, Any], self._request("GET", f"/v1/members/{_segment(id)}/boost")
+        )
+
+    def set_delivery(self, format: str, enabled: bool) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request(
+                "PUT",
+                "/v1/commerce/delivery",
+                body={"format": format, "enabled": enabled},
+            ),
+        )
+
+
+class Mcp:
+    def __init__(self, request: Request) -> None:
+        self._request = request
+
+    def call(self, method: str, params: Payload | None = None) -> Any:
+        return self._request(
+            "POST",
+            "/mcp",
+            body={
+                "jsonrpc": "2.0",
+                "id": 1,
+                "method": method,
+                **({"params": params} if params is not None else {}),
+            },
+        )
+
+
+class Client:
+    def __init__(
+        self,
+        api_key: str,
+        *,
+        origin: str = "https://api.pereval.dating",
+        commerce_key: str = "",
+        webhook_secret: str = "",
+        timeout: float = 20,
+        transport: Sender | httpx.BaseTransport | None = None,
+        middleware: Sequence[Middleware] = (),
+        logger: Logger | None = None,
+    ):
+        if timeout <= 0:
+            raise ValueError("Invalid timeout")
+        self._protocol = Protocol(api_key, origin, commerce_key)
+        self.webhooks = Webhooks(webhook_secret)
+        self._logger = logger
+        self._timeout = timeout
+        self._closed = False
+        self._http: Any = None
+        self._send: Sender
+        if callable(transport):
+            self._send = transport
+        else:
+            try:
+                import httpx
+            except ImportError:
+                if transport is not None:
+                    raise
+                self._send = stdlib_transport
+            else:
+                self._http = httpx.Client(timeout=timeout, transport=transport)
+                self._send = httpx_transport(self._http)
+        for layer in reversed(middleware):
+            self._send = layer(self._send)
+        self.health = Health(self._request)
+        self.capabilities = Capabilities(self._request)
+        self.languages = Languages(self._request)
+        self.members = Members(self._request)
+        self.feed = Feed(self._request)
+        self.likes = Likes(self._request)
+        self.matches = Matches(self._request)
+        self.messages = Messages(self._request)
+        self.events = Events(self._request)
+        self.moderation = Moderation(self._request)
+        self.photos = Photos(self._request)
+        self.commerce = Commerce(self._request)
+        self.mcp = Mcp(self._request)
+
+    def _request(
+        self,
+        method: str,
+        path: str,
+        *,
+        body: Payload | None = None,
+        query: Query | None = None,
+        headers: Mapping[str, str | None] | None = None,
+    ) -> Any:
+        if self._closed:
+            raise RuntimeError("Client is closed")
+        request = self._protocol.build(method, path, body, query, headers)
+        request.timeout = self._timeout
+        start = monotonic()
+        status = None
+        success = False
+        try:
+            response = self._send(request)
+            status = response.status_code
+            result = decode(path, response, response.content)
+            success = True
+            return result
+        finally:
+            if self._logger is not None:
+                entry: LogEntry = {
+                    "method": method,
+                    "status": status,
+                    "duration_ms": (monotonic() - start) * 1000,
+                    "level": "info"
+                    if success
+                    else "warning"
+                    if status is not None and 400 <= status < 500
+                    else "error",
+                }
+                try:
+                    self._logger(entry)
+                except Exception:
+                    pass
+
+    def close(self) -> None:
+        if self._closed:
+            return
+        self._closed = True
+        if self._http is not None:
+            self._http.close()
+
+    def __enter__(self) -> Client:
+        return self
+
+    def __exit__(
+        self,
+        typ: type[BaseException] | None,
+        value: BaseException | None,
+        trace: TracebackType | None,
+    ) -> None:
+        self.close()

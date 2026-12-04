@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pereval-dating"
+version = "1.0.0"
+description = "Python SDK for the Pereval dating network partner API"
+readme = "README.md"
+requires-python = ">=3.10"
+license = "MIT"
+dependencies = ["typing-extensions>=4.4"]
+
+[project.optional-dependencies]
+httpx=["httpx>=0.27,<1"]
+requests=["requests>=2.31,<3"]
+aiohttp=["aiohttp>=3.10,<4"]
+structlog=["structlog>=24"]
+loguru=["loguru>=0.7"]
+test=["httpx>=0.27,<1","requests>=2.31,<3","aiohttp>=3.10,<4","structlog>=24","loguru>=0.7"]
+
+[tool.setuptools.package-data]
+pereval = ["py.typed"]
+
+[tool.mypy]
+strict = true
+
+[tool.ruff.lint]
+select = ["E4","E7","E9","F","I"]
+
+[project.urls]
+Repository = "https://github.com/pereval-dating/pereval-python"
+Documentation = "https://pereval.dating/en/docs/"
+Issues = "https://github.com/pereval-dating/pereval-python/issues"

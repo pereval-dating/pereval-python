@@ -1,0 +1,135 @@
+import hmac
+import json
+import unittest
+from pathlib import Path
+
+import httpx
+
+from pereval import ApiError, AsyncClient, Client, RpcError, Webhooks
+
+
+def fixture(name):
+    return json.loads(Path(__file__).with_name(name + ".json").read_text())
+
+
+class Tests(unittest.IsolatedAsyncioTestCase):
+    def setUp(self):
+        self.seen = set()
+
+    def handler(self, r):
+        path = r.url.path
+        self.seen.add(r.method + " " + path)
+        probe = path in ("/healthz", "/readyz")
+        self.assertEqual(
+            r.headers.get("authorization"), None if probe else "Bearer partner"
+        )
+        self.assertEqual(
+            r.headers.get("x-commerce-key"),
+            "shop" if path == "/v1/commerce/orders" else None,
+        )
+        if probe:
+            return httpx.Response(200, content=b"ok")
+        if "/photos/" in path:
+            return httpx.Response(
+                200, content=b"image", headers={"Content-Type": "image/jpeg"}
+            )
+        return httpx.Response(
+            200,
+            json={"jsonrpc": "2.0", "id": 1, "result": {}} if path == "/mcp" else {},
+        )
+
+    def test_sync(self):
+        with Client(
+            "partner", commerce_key="shop", transport=httpx.MockTransport(self.handler)
+        ) as c:
+            for g, m, args in fixture("calls"):
+                getattr(getattr(c, g), m)(*args)
+        self.assertEqual(sorted(self.seen), fixture("routes"))
+
+    async def test_async(self):
+        async with AsyncClient(
+            "partner", commerce_key="shop", transport=httpx.MockTransport(self.handler)
+        ) as c:
+            for g, m, args in fixture("calls"):
+                await getattr(getattr(c, g), m)(*args)
+        self.assertEqual(sorted(self.seen), fixture("routes"))
+
+    def test_wire(self):
+        requests = []
+        logs = []
+
+        def layer(send):
+            def run(r):
+                requests.append(r)
+                return send(r)
+
+            return run
+
+        with Client(
+            "partner",
+            middleware=[layer],
+            logger=logs.append,
+            transport=httpx.MockTransport(self.handler),
+        ) as c:
+            c.feed.list("a/b", {"limit": 3, "hidden": False, "skip": None}, "feed1")
+            c.likes.withdraw("me", "peer", "action1")
+            c.messages.mark_read("match", "me", "msg")
+        self.assertEqual(
+            str(requests[0].url),
+            "https://api.pereval.dating/v1/members/a%2Fb/feed?limit=3&hidden=false",
+        )
+        self.assertEqual(requests[0].headers["X-Feed-Request-Ref"], "feed1")
+        self.assertEqual(requests[1].headers["X-Action-Ref"], "action1")
+        self.assertEqual(requests[1].url.split("?")[1], "from=me")
+        self.assertEqual(json.loads(requests[2].content), {"as": "me", "up_to": "msg"})
+        self.assertEqual(set(logs[0]), {"method", "status", "duration_ms", "level"})
+
+    def test_failures(self):
+        calls = []
+
+        def fail(r):
+            calls.append(r)
+            return httpx.Response(422, json={"error": "invalid", "message": "detail"})
+
+        with Client("partner", transport=httpx.MockTransport(fail)) as c:
+            with self.assertRaises(ValueError):
+                c.commerce.order("q", "r")
+            with self.assertRaises(ValueError):
+                c.feed.list("..")
+            with self.assertRaises(ApiError) as e:
+                c.likes.dislike("a", "b")
+            self.assertEqual(
+                (e.exception.status, e.exception.code, e.exception.detail),
+                (422, "invalid", "detail"),
+            )
+            self.assertEqual(len(calls), 1)
+        with self.assertRaises(ValueError):
+            Client("partner", origin="http://example.org")
+        with Client(
+            "partner",
+            transport=httpx.MockTransport(
+                lambda r: httpx.Response(
+                    200, json={"error": {"code": -1, "message": "bad"}}
+                )
+            ),
+        ) as c:
+            with self.assertRaises(RpcError):
+                c.mcp.call("method")
+
+    def test_webhooks(self):
+        hooks = Webhooks("test")
+
+        def sign(data):
+            return "sha256=" + hmac.digest(b"test", data, "sha256").hex()
+
+        event = {
+            "type": "like",
+            "id": "id",
+            "created_at": "2026-01-01T00:00:00Z",
+            "data": {},
+        }
+        data = json.dumps(event).encode()
+        self.assertEqual(hooks.parse(data, sign(data)), event)
+        self.assertFalse(hooks.verify(data, sign(b"other")))
+        with self.assertRaises(ValueError):
+            hooks.parse(b"{}", sign(b"{}"))

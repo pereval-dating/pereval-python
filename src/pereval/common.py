@@ -1,0 +1,174 @@
+import hmac
+import json
+import re
+from collections.abc import Mapping
+from dataclasses import dataclass
+from datetime import datetime
+from typing import Any
+from urllib.parse import quote, urlencode, urlsplit
+
+from .transport import Request, Response
+
+Payload = Mapping[str, Any]
+Query = Mapping[str, str | int | float | bool | None]
+
+
+class ApiError(Exception):
+    def __init__(self, status: int, code: str, detail: str):
+        super().__init__(f"Pereval HTTP {status}")
+        self.status, self.code, self.detail = status, code, detail
+
+
+class RpcError(Exception):
+    def __init__(self, code: int, detail: str):
+        super().__init__(f"Pereval RPC {code}")
+        self.code, self.detail = code, detail
+
+
+@dataclass(frozen=True)
+class Photo:
+    data: bytes
+    content_type: str
+
+
+class Webhooks:
+    def __init__(self, secret: str):
+        self._secret = secret.encode()
+
+    def verify(self, body: bytes, signature: str) -> bool:
+        if not self._secret.strip() or not re.fullmatch(
+            r"sha256=[0-9a-f]{64}", signature
+        ):
+            return False
+        return hmac.compare_digest(
+            "sha256=" + hmac.digest(self._secret, body, "sha256").hex(), signature
+        )
+
+    def parse(self, body: bytes, signature: str) -> dict[str, Any]:
+        if not self.verify(body, signature):
+            raise ValueError("Invalid webhook signature")
+        event = json.loads(body.decode())
+        if (
+            not isinstance(event, dict)
+            or not isinstance(event.get("data"), dict)
+            or not all(
+                isinstance(event.get(k), str) and event[k]
+                for k in ("id", "type", "created_at")
+            )
+        ):
+            raise ValueError("Invalid event envelope")
+        date = event["created_at"]
+        if not re.fullmatch(
+            r"\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(?:\.\d+)?(?:Z|[+-]\d\d:\d\d)", date
+        ):
+            raise ValueError("Invalid date")
+        datetime.fromisoformat(date.replace("Z", "+00:00"))
+        return event
+
+
+def _segment(value: str) -> str:
+    if not value or value in (".", ".."):
+        raise ValueError("Invalid path segment")
+    return quote(value, safe="")
+
+
+class Protocol:
+    def __init__(self, api_key: str, origin: str, commerce_key: str):
+        u = urlsplit(origin)
+        if (
+            not api_key.strip()
+            or "\r" in api_key
+            or "\n" in api_key
+            or u.scheme != "https"
+            or not u.hostname
+            or u.username is not None
+            or u.query
+            or u.fragment
+            or u.path not in ("", "/")
+        ):
+            raise ValueError("Expected an API key and HTTPS origin")
+        self._origin = origin.rstrip("/")
+        self._key = api_key
+        self._commerce = commerce_key
+
+    def build(
+        self,
+        method: str,
+        path: str,
+        body: Payload | None,
+        query: Query | None,
+        headers: Mapping[str, str | None] | None,
+    ) -> Request:
+        fields = {"Content-Type": "application/json"}
+        if path not in ("/healthz", "/readyz"):
+            fields["Authorization"] = "Bearer " + self._key
+        if path == "/v1/commerce/orders":
+            if not self._commerce.strip():
+                raise ValueError("Missing commerce key")
+            fields["X-Commerce-Key"] = self._commerce
+        fields.update({k: v for k, v in (headers or {}).items() if v is not None})
+        params = urlencode(
+            [
+                (k, str(v).lower() if isinstance(v, bool) else v)
+                for k, v in (query or {}).items()
+                if v is not None
+            ]
+        )
+        url = self._origin + path + ("?" + params if params else "")
+        data = (
+            json.dumps(
+                dict(body), ensure_ascii=False, allow_nan=False, separators=(",", ":")
+            ).encode()
+            if body is not None
+            else None
+        )
+        return Request(method, url, fields, data)
+
+
+def decode(path: str, res: Response, data: bytes) -> Any:
+    if not 200 <= res.status_code < 300:
+        try:
+            error = json.loads(data)
+        except ValueError:
+            error = {}
+        if not isinstance(error, dict):
+            error = {}
+        raise ApiError(
+            res.status_code, str(error.get("error", "")), str(error.get("message", ""))
+        )
+    if path in ("/healthz", "/readyz"):
+        if data != b"ok":
+            raise ValueError("Invalid probe response")
+        return {}
+    if re.fullmatch("/v1/members/[^/]+/photos/[^/]+/[^/]+", path):
+        mime = res.headers.get("content-type", "").split(";")[0].strip().lower()
+        if (
+            res.status_code != 200
+            or not data
+            or mime
+            not in (
+                "image/png",
+                "image/jpeg",
+                "image/webp",
+                "image/gif",
+                "image/svg+xml",
+            )
+        ):
+            raise ValueError("Invalid photo")
+        return Photo(data, mime)
+    if res.status_code == 204 and path != "/mcp":
+        return {}
+    value = json.loads(data.decode())
+    if not isinstance(value, dict):
+        raise ValueError("Expected a JSON object")
+    if path == "/mcp":
+        if isinstance(value.get("error"), dict):
+            raise RpcError(value["error"]["code"], value["error"]["message"])
+        if (
+            value.get("jsonrpc") != "2.0"
+            or value.get("id") != 1
+            or "result" not in value
+        ):
+            raise ValueError("Invalid RPC response")
+        return value["result"]
+    return value
