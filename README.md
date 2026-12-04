@@ -1,5 +1,10 @@
 # Pereval SDK for Python
 
+[![Version](https://img.shields.io/pypi/v/pereval-dating)](https://pypi.org/project/pereval-dating/)
+[![Tests](https://github.com/pereval-dating/pereval-python/actions/workflows/test.yml/badge.svg?branch=main)](https://github.com/pereval-dating/pereval-python/actions/workflows/test.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/pereval-dating/pereval-python/blob/main/LICENSE)
+[API documentation](https://pereval.dating/en/docs/) · [API reference](https://pereval.dating/en/docs/reference/)
+
 Server-side client for the Pereval partner API, protocol 1.0.1. Keep partner keys on your server. Use separate credentials, event cursors and storage for sandbox and live.
 
 ## Installation
