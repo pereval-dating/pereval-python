@@ -8,7 +8,16 @@ from typing import TYPE_CHECKING, Any, cast
 if TYPE_CHECKING:
     import httpx
 from . import models
-from .common import Payload, Photo, Protocol, Query, Webhooks, _segment, decode
+from .common import (
+    MediaResponse,
+    Payload,
+    Photo,
+    Protocol,
+    Query,
+    Webhooks,
+    _segment,
+    decode,
+)
 from .transport import (
     LogEntry,
     Logger,
@@ -185,7 +194,57 @@ class Likes:
         )
 
 
+class Integration:
+    def __init__(self, request: Request) -> None:
+        self._request = request
+
+    def get(self) -> models.Integration:
+        return cast(models.Integration, self._request("GET", "/v1/integration"))
+
+    def update(self, input: models.IntegrationUpdate) -> models.Integration:
+        return cast(
+            models.Integration, self._request("PATCH", "/v1/integration", body=input)
+        )
+
+
+class Media:
+    def __init__(self, request: Request) -> None:
+        self._request = request
+
+    def get_video(self, asset: str, byte_range: str | None = None) -> MediaResponse:
+        return cast(
+            MediaResponse,
+            self._request(
+                "GET",
+                f"/v1/media/video/{_segment(asset)}",
+                headers={"Range": byte_range},
+                media=("video/mp4", "image/jpeg", "image/png", "image/webp"),
+            ),
+        )
+
+    def head_video(self, asset: str, byte_range: str | None = None) -> MediaResponse:
+        return cast(
+            MediaResponse,
+            self._request(
+                "HEAD",
+                f"/v1/media/video/{_segment(asset)}",
+                headers={"Range": byte_range},
+                media=("video/mp4", "image/jpeg", "image/png", "image/webp"),
+            ),
+        )
+
+
 class Matches:
+    def capabilities(self, match_id: str, viewer: str) -> models.MatchCapabilities:
+        return cast(
+            models.MatchCapabilities,
+            self._request(
+                "GET",
+                f"/v1/matches/{_segment(match_id)}/capabilities",
+                query={"as": viewer},
+            ),
+        )
+
     def __init__(self, request: Request) -> None:
         self._request = request
 
@@ -217,6 +276,90 @@ class Matches:
 
 
 class Messages:
+    def send_photo(
+        self, match_id: str, input: models.PhotoMessageInput
+    ) -> models.Message:
+        return cast(
+            models.Message,
+            self._request(
+                "POST",
+                f"/v1/matches/{_segment(match_id)}/photos",
+                body=input,
+            ),
+        )
+
+    def send_voice(
+        self, match_id: str, input: models.VoiceMessageInput
+    ) -> models.Message:
+        return cast(
+            models.Message,
+            self._request(
+                "POST",
+                f"/v1/matches/{_segment(match_id)}/voice",
+                body=input,
+            ),
+        )
+
+    def send_video_note(
+        self, match_id: str, input: models.VideoNoteInput
+    ) -> models.Message:
+        return cast(
+            models.Message,
+            self._request(
+                "POST",
+                f"/v1/matches/{_segment(match_id)}/video-note",
+                body=input,
+            ),
+        )
+
+    def get_photo(self, match_id: str, message_id: str, viewer: str) -> MediaResponse:
+        path = f"/v1/matches/{_segment(match_id)}/messages/{_segment(message_id)}/photo"
+        return cast(
+            MediaResponse,
+            self._request(
+                "GET",
+                path,
+                query={"as": viewer},
+                media=("image/jpeg",),
+            ),
+        )
+
+    def get_voice(
+        self, match_id: str, message_id: str, viewer: str, byte_range: str | None = None
+    ) -> MediaResponse:
+        path = f"/v1/matches/{_segment(match_id)}/messages/{_segment(message_id)}/voice"
+        return cast(
+            MediaResponse,
+            self._request(
+                "GET",
+                path,
+                query={"as": viewer},
+                headers={"Range": byte_range},
+                media=("audio/mp4",),
+            ),
+        )
+
+    def get_video_note(
+        self, match_id: str, message_id: str, viewer: str, byte_range: str | None = None
+    ) -> MediaResponse:
+        path = f"/v1/matches/{_segment(match_id)}/messages/{_segment(message_id)}/video-note"
+        return cast(
+            MediaResponse,
+            self._request(
+                "GET",
+                path,
+                query={"as": viewer},
+                headers={"Range": byte_range},
+                media=("video/mp4",),
+            ),
+        )
+
+    def set_like(
+        self, match_id: str, message_id: str, viewer: str, liked: bool
+    ) -> None:
+        path = f"/v1/matches/{_segment(match_id)}/messages/{_segment(message_id)}/like"
+        self._request("PUT", path, body={"as": viewer, "liked": liked})
+
     def __init__(self, request: Request) -> None:
         self._request = request
 
@@ -400,6 +543,17 @@ class Commerce:
 
 
 class Mcp:
+    def demo(self, method: str, params: Payload | None = None) -> Any:
+        request: dict[str, Any] = {"jsonrpc": "2.0", "id": 1, "method": method}
+        if params is not None:
+            request["params"] = params
+        return self._request(
+            "POST",
+            "/mcp/demo",
+            body=request,
+            headers={"Accept": "application/json, text/event-stream"},
+        )
+
     def __init__(self, request: Request) -> None:
         self._request = request
 
@@ -465,6 +619,8 @@ class Client:
         self.photos = Photos(self._request)
         self.commerce = Commerce(self._request)
         self.mcp = Mcp(self._request)
+        self.integration = Integration(self._request)
+        self.media = Media(self._request)
 
     def _request(
         self,
@@ -474,6 +630,7 @@ class Client:
         body: Payload | None = None,
         query: Query | None = None,
         headers: Mapping[str, str | None] | None = None,
+        media: tuple[str, ...] = (),
     ) -> Any:
         if self._closed:
             raise RuntimeError("Client is closed")
@@ -485,7 +642,7 @@ class Client:
         try:
             response = self._send(request)
             status = response.status_code
-            result = decode(path, response, response.content)
+            result = decode(path, response, response.content, method, media)
             success = True
             return result
         finally:

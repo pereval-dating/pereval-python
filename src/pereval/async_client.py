@@ -10,7 +10,16 @@ if TYPE_CHECKING:
 from inspect import isawaitable
 
 from . import models
-from .common import Payload, Photo, Protocol, Query, Webhooks, _segment, decode
+from .common import (
+    MediaResponse,
+    Payload,
+    Photo,
+    Protocol,
+    Query,
+    Webhooks,
+    _segment,
+    decode,
+)
 from .transport import (
     AsyncLogger,
     AsyncMiddleware,
@@ -197,9 +206,66 @@ class AsyncLikes:
         )
 
 
+class AsyncIntegration:
+    def __init__(self, request: AsyncRequest) -> None:
+        self._request = request
+
+    async def get(self) -> models.Integration:
+        return cast(models.Integration, await self._request("GET", "/v1/integration"))
+
+    async def update(self, input: models.IntegrationUpdate) -> models.Integration:
+        return cast(
+            models.Integration,
+            await self._request("PATCH", "/v1/integration", body=input),
+        )
+
+
+class AsyncMedia:
+    def __init__(self, request: AsyncRequest) -> None:
+        self._request = request
+
+    async def get_video(
+        self, asset: str, byte_range: str | None = None
+    ) -> MediaResponse:
+        return cast(
+            MediaResponse,
+            await self._request(
+                "GET",
+                f"/v1/media/video/{_segment(asset)}",
+                headers={"Range": byte_range},
+                media=("video/mp4", "image/jpeg", "image/png", "image/webp"),
+            ),
+        )
+
+    async def head_video(
+        self, asset: str, byte_range: str | None = None
+    ) -> MediaResponse:
+        return cast(
+            MediaResponse,
+            await self._request(
+                "HEAD",
+                f"/v1/media/video/{_segment(asset)}",
+                headers={"Range": byte_range},
+                media=("video/mp4", "image/jpeg", "image/png", "image/webp"),
+            ),
+        )
+
+
 class AsyncMatches:
     def __init__(self, request: AsyncRequest) -> None:
         self._request = request
+
+    async def capabilities(
+        self, match_id: str, viewer: str
+    ) -> models.MatchCapabilities:
+        return cast(
+            models.MatchCapabilities,
+            await self._request(
+                "GET",
+                f"/v1/matches/{_segment(match_id)}/capabilities",
+                query={"as": viewer},
+            ),
+        )
 
     async def list(self, id: str) -> models.MatchPage:
         return cast(
@@ -231,6 +297,92 @@ class AsyncMatches:
 class AsyncMessages:
     def __init__(self, request: AsyncRequest) -> None:
         self._request = request
+
+    async def send_photo(
+        self, match_id: str, input: models.PhotoMessageInput
+    ) -> models.Message:
+        return cast(
+            models.Message,
+            await self._request(
+                "POST",
+                f"/v1/matches/{_segment(match_id)}/photos",
+                body=input,
+            ),
+        )
+
+    async def send_voice(
+        self, match_id: str, input: models.VoiceMessageInput
+    ) -> models.Message:
+        return cast(
+            models.Message,
+            await self._request(
+                "POST",
+                f"/v1/matches/{_segment(match_id)}/voice",
+                body=input,
+            ),
+        )
+
+    async def send_video_note(
+        self, match_id: str, input: models.VideoNoteInput
+    ) -> models.Message:
+        return cast(
+            models.Message,
+            await self._request(
+                "POST",
+                f"/v1/matches/{_segment(match_id)}/video-note",
+                body=input,
+            ),
+        )
+
+    async def get_photo(
+        self, match_id: str, message_id: str, viewer: str
+    ) -> MediaResponse:
+        path = f"/v1/matches/{_segment(match_id)}/messages/{_segment(message_id)}/photo"
+        return cast(
+            MediaResponse,
+            await self._request(
+                "GET",
+                path,
+                query={"as": viewer},
+                media=("image/jpeg",),
+            ),
+        )
+
+    async def get_voice(
+        self, match_id: str, message_id: str, viewer: str, byte_range: str | None = None
+    ) -> MediaResponse:
+        path = f"/v1/matches/{_segment(match_id)}/messages/{_segment(message_id)}/voice"
+        return cast(
+            MediaResponse,
+            await self._request(
+                "GET",
+                path,
+                query={"as": viewer},
+                headers={"Range": byte_range},
+                media=("audio/mp4",),
+            ),
+        )
+
+    async def get_video_note(
+        self, match_id: str, message_id: str, viewer: str, byte_range: str | None = None
+    ) -> MediaResponse:
+        path = f"/v1/matches/{_segment(match_id)}/messages/{_segment(message_id)}/video-note"
+        return cast(
+            MediaResponse,
+            await self._request(
+                "GET",
+                path,
+                query={"as": viewer},
+                headers={"Range": byte_range},
+                media=("video/mp4",),
+            ),
+        )
+
+    async def set_like(
+        self, match_id: str, message_id: str, viewer: str, liked: bool
+    ) -> None:
+        path = f"/v1/matches/{_segment(match_id)}/messages/{_segment(message_id)}/like"
+        await self._request("PUT", path, body={"as": viewer, "liked": liked})
 
     async def send(self, match_id: str, message: Payload) -> models.Message:
         return cast(
@@ -419,6 +571,17 @@ class AsyncMcp:
     def __init__(self, request: AsyncRequest) -> None:
         self._request = request
 
+    async def demo(self, method: str, params: Payload | None = None) -> Any:
+        request: dict[str, Any] = {"jsonrpc": "2.0", "id": 1, "method": method}
+        if params is not None:
+            request["params"] = params
+        return await self._request(
+            "POST",
+            "/mcp/demo",
+            body=request,
+            headers={"Accept": "application/json, text/event-stream"},
+        )
+
     async def call(self, method: str, params: Payload | None = None) -> Any:
         return await self._request(
             "POST",
@@ -481,6 +644,8 @@ class AsyncClient:
         self.photos = AsyncPhotos(self._request)
         self.commerce = AsyncCommerce(self._request)
         self.mcp = AsyncMcp(self._request)
+        self.integration = AsyncIntegration(self._request)
+        self.media = AsyncMedia(self._request)
 
     async def _request(
         self,
@@ -490,6 +655,7 @@ class AsyncClient:
         body: Payload | None = None,
         query: Query | None = None,
         headers: Mapping[str, str | None] | None = None,
+        media: tuple[str, ...] = (),
     ) -> Any:
         if self._closed:
             raise RuntimeError("Client is closed")
@@ -501,7 +667,7 @@ class AsyncClient:
         try:
             response = await self._send(request)
             status = response.status_code
-            result = decode(path, response, response.content)
+            result = decode(path, response, response.content, method, media)
             success = True
             return result
         finally:

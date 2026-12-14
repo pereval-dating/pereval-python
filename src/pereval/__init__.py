@@ -1,5 +1,5 @@
 from .async_client import AsyncClient
-from .common import ApiError, Photo, RpcError, Webhooks
+from .common import ApiError, MediaResponse, Photo, RpcError, Webhooks
 from .py_client import Client
 from .transport import (
     AsyncLogger,
@@ -45,6 +45,7 @@ __all__ = [
     "RpcError",
     "Webhooks",
     "Photo",
+    "MediaResponse",
     "Client",
     "AsyncClient",
 ]

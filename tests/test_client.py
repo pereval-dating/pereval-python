@@ -21,7 +21,10 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         self.seen.add(r.method + " " + path)
         probe = path in ("/healthz", "/readyz")
         self.assertEqual(
-            r.headers.get("authorization"), None if probe else "Bearer partner"
+            r.headers.get("authorization"),
+            None
+            if probe or path == "/mcp/demo" or path.startswith("/v1/media/video/")
+            else "Bearer partner",
         )
         self.assertEqual(
             r.headers.get("x-commerce-key"),
@@ -29,13 +32,35 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         )
         if probe:
             return httpx.Response(200, content=b"ok")
+        if path.startswith("/v1/media/video/"):
+            self.assertEqual(
+                r.headers.get("range"), None if r.method == "HEAD" else "bytes=2-5"
+            )
+            return httpx.Response(
+                200 if r.method == "HEAD" else 206,
+                content=b"" if r.method == "HEAD" else b"clip",
+                headers={"Content-Type": "video/mp4"},
+            )
+        if "/messages/id/" in path and r.method == "GET":
+            mime = {
+                "photo": "image/jpeg",
+                "voice": "audio/mp4",
+                "video-note": "video/mp4",
+            }[path.rsplit("/", 1)[1]]
+            self.assertEqual(r.url.params["as"], "me")
+            return httpx.Response(200, content=b"media", headers={"Content-Type": mime})
+        if path.endswith("/messages/id/like"):
+            self.assertEqual(json.loads(r.content), {"as": "me", "liked": False})
+            return httpx.Response(204)
         if "/photos/" in path:
             return httpx.Response(
                 200, content=b"image", headers={"Content-Type": "image/jpeg"}
             )
         return httpx.Response(
             200,
-            json={"jsonrpc": "2.0", "id": 1, "result": {}} if path == "/mcp" else {},
+            json={"jsonrpc": "2.0", "id": 1, "result": {}}
+            if path in ("/mcp", "/mcp/demo")
+            else {},
         )
 
     def test_sync(self):

@@ -313,5 +313,126 @@
       "id",
       {}
     ]
+  ],
+  [
+    "integration",
+    "get",
+    []
+  ],
+  [
+    "integration",
+    "update",
+    [
+      {
+        "capabilities": {
+          "chat.photos.receive": true
+        }
+      }
+    ]
+  ],
+  [
+    "media",
+    "get_video",
+    [
+      "id",
+      "bytes=2-5"
+    ]
+  ],
+  [
+    "media",
+    "head_video",
+    [
+      "id"
+    ]
+  ],
+  [
+    "matches",
+    "capabilities",
+    [
+      "id",
+      "me"
+    ]
+  ],
+  [
+    "messages",
+    "send_photo",
+    [
+      "id",
+      {
+        "from": "me",
+        "client_message_id": "photo",
+        "photo_jpeg": "dGVzdA==",
+        "reply_to": "message"
+      }
+    ]
+  ],
+  [
+    "messages",
+    "send_voice",
+    [
+      "id",
+      {
+        "from": "me",
+        "client_message_id": "voice",
+        "audio": "dGVzdA=="
+      }
+    ]
+  ],
+  [
+    "messages",
+    "send_video_note",
+    [
+      "id",
+      {
+        "from": "me",
+        "client_message_id": "note",
+        "video": "dGVzdA=="
+      }
+    ]
+  ],
+  [
+    "messages",
+    "get_photo",
+    [
+      "id",
+      "id",
+      "me"
+    ]
+  ],
+  [
+    "messages",
+    "get_voice",
+    [
+      "id",
+      "id",
+      "me",
+      "bytes=2-5"
+    ]
+  ],
+  [
+    "messages",
+    "get_video_note",
+    [
+      "id",
+      "id",
+      "me"
+    ]
+  ],
+  [
+    "messages",
+    "set_like",
+    [
+      "id",
+      "id",
+      "me",
+      false
+    ]
+  ],
+  [
+    "mcp",
+    "demo",
+    [
+      "tools/list"
+    ]
   ]
 ]

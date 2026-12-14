@@ -9,7 +9,7 @@ from dataclasses import dataclass, field
 from typing import Any, Literal, Protocol, TypedDict
 from urllib.parse import urlsplit
 
-MAX_BYTES = 15 * 1024 * 1024
+MAX_BYTES = 21 * 1024 * 1024
 
 
 @dataclass
@@ -29,7 +29,7 @@ class Response:
 
     def __post_init__(self) -> None:
         if len(self.content) > MAX_BYTES:
-            raise ValueError("Response exceeds 15 MiB")
+            raise ValueError("Response exceeds 21 MiB")
         self.headers = {key.lower(): value for key, value in self.headers.items()}
 
 
@@ -58,7 +58,7 @@ AsyncLogger = Callable[[LogEntry], Awaitable[None]]
 
 def _append(buf: bytearray, chunk: bytes) -> None:
     if len(buf) + len(chunk) > MAX_BYTES:
-        raise ValueError("Response exceeds 15 MiB")
+        raise ValueError("Response exceeds 21 MiB")
     buf.extend(chunk)
 
 

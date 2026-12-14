@@ -56,6 +56,12 @@ Profile = TypedDict(
 Message = TypedDict(
     "Message",
     {
+        "reply_to": NotRequired[str],
+        "has_photo": NotRequired[bool],
+        "voice_duration_ms": NotRequired[int],
+        "video_duration_ms": NotRequired[int],
+        "liked": NotRequired[bool],
+        "like_version": NotRequired[int],
         "id": str,
         "from": str,
         "client_message_id": NotRequired[str],
@@ -169,6 +175,9 @@ MemberInput = TypedDict(
 Capabilities = TypedDict(
     "Capabilities",
     {
+        "chat_photos": NotRequired[bool],
+        "chat_voice": NotRequired[bool],
+        "chat_video_notes": NotRequired[bool],
         "protocol_version": str,
         "mode": Literal["sandbox", "live"],
         "commerce_enabled": bool,
@@ -249,3 +258,47 @@ PolledEvent = TypedDict(
 )
 
 EventPage = TypedDict("EventPage", {"items": list[PolledEvent], "next_after": int})
+
+IntegrationUpdate = TypedDict(
+    "IntegrationUpdate",
+    {
+        "integration_protocol_version": NotRequired[str | None],
+        "capabilities": NotRequired[dict[str, bool]],
+    },
+)
+Integration = TypedDict(
+    "Integration",
+    {"integration_protocol_version": str | None, "capabilities": dict[str, bool]},
+)
+MatchCapabilities = TypedDict(
+    "MatchCapabilities",
+    {"can_send_photo": bool, "can_send_voice": bool, "can_send_video_note": bool},
+)
+PhotoMessageInput = TypedDict(
+    "PhotoMessageInput",
+    {
+        "from": str,
+        "client_message_id": str,
+        "photo_jpeg": str,
+        "text": NotRequired[str],
+        "reply_to": NotRequired[str],
+    },
+)
+VoiceMessageInput = TypedDict(
+    "VoiceMessageInput",
+    {
+        "from": str,
+        "client_message_id": str,
+        "audio": str,
+        "reply_to": NotRequired[str],
+    },
+)
+VideoNoteInput = TypedDict(
+    "VideoNoteInput",
+    {
+        "from": str,
+        "client_message_id": str,
+        "video": str,
+        "reply_to": NotRequired[str],
+    },
+)

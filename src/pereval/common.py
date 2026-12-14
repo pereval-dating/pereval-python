@@ -13,6 +13,13 @@ Payload = Mapping[str, Any]
 Query = Mapping[str, str | int | float | bool | None]
 
 
+@dataclass(frozen=True)
+class MediaResponse:
+    data: bytes
+    headers: Mapping[str, str]
+    status: int
+
+
 class ApiError(Exception):
     def __init__(self, status: int, code: str, detail: str):
         super().__init__(f"Pereval HTTP {status}")
@@ -100,7 +107,9 @@ class Protocol:
         headers: Mapping[str, str | None] | None,
     ) -> Request:
         fields = {"Content-Type": "application/json"}
-        if path not in ("/healthz", "/readyz"):
+        if path not in ("/healthz", "/readyz", "/mcp/demo") and not path.startswith(
+            "/v1/media/video/"
+        ):
             fields["Authorization"] = "Bearer " + self._key
         if path == "/v1/commerce/orders":
             if not self._commerce.strip():
@@ -125,7 +134,13 @@ class Protocol:
         return Request(method, url, fields, data)
 
 
-def decode(path: str, res: Response, data: bytes) -> Any:
+def decode(
+    path: str,
+    res: Response,
+    data: bytes,
+    method: str = "GET",
+    media: tuple[str, ...] = (),
+) -> Any:
     if not 200 <= res.status_code < 300:
         try:
             error = json.loads(data)
@@ -136,6 +151,11 @@ def decode(path: str, res: Response, data: bytes) -> Any:
         raise ApiError(
             res.status_code, str(error.get("error", "")), str(error.get("message", ""))
         )
+    if media:
+        mime = res.headers.get("content-type", "").split(";", 1)[0].strip().lower()
+        if mime not in media or (method != "HEAD" and not data):
+            raise ValueError("Invalid media response")
+        return MediaResponse(data, res.headers, res.status_code)
     if path in ("/healthz", "/readyz"):
         if data != b"ok":
             raise ValueError("Invalid probe response")
@@ -161,7 +181,7 @@ def decode(path: str, res: Response, data: bytes) -> Any:
     value = json.loads(data.decode())
     if not isinstance(value, dict):
         raise ValueError("Expected a JSON object")
-    if path == "/mcp":
+    if path in ("/mcp", "/mcp/demo"):
         if isinstance(value.get("error"), dict):
             raise RpcError(value["error"]["code"], value["error"]["message"])
         if (
