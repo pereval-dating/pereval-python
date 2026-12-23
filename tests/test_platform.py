@@ -3,7 +3,8 @@ import json
 import unittest
 
 import httpx
-from pereval import Client, AsyncClient
+
+from pereval import AsyncClient, Client
 
 
 class PlatformTests(unittest.IsolatedAsyncioTestCase):
