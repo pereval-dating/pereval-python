@@ -23,16 +23,16 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(
             r.headers.get("authorization"),
             None
-            if probe or path == "/mcp/demo" or path.startswith("/v1/media/video/")
+            if probe or path == "/mcp/demo" or path.startswith("/v2/media/video/")
             else "Bearer partner",
         )
         self.assertEqual(
             r.headers.get("x-commerce-key"),
-            "shop" if path == "/v1/commerce/orders" else None,
+            "shop" if path == "/v2/commerce/orders" else None,
         )
         if probe:
             return httpx.Response(200, content=b"ok")
-        if path.startswith("/v1/media/video/"):
+        if path.startswith("/v2/media/video/"):
             self.assertEqual(
                 r.headers.get("range"), None if r.method == "HEAD" else "bytes=2-5"
             )
@@ -101,7 +101,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             c.messages.mark_read("match", "me", "msg")
         self.assertEqual(
             str(requests[0].url),
-            "https://api.pereval.dating/v1/members/a%2Fb/feed?limit=3&hidden=false",
+            "https://api.pereval.dating/v2/members/a%2Fb/feed?limit=3&hidden=false",
         )
         self.assertEqual(requests[0].headers["X-Feed-Request-Ref"], "feed1")
         self.assertEqual(requests[1].headers["X-Action-Ref"], "action1")

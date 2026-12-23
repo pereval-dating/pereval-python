@@ -55,7 +55,7 @@ class AsyncCapabilities:
     async def get(
         self,
     ) -> models.Capabilities:
-        return cast(models.Capabilities, await self._request("GET", "/v1/capabilities"))
+        return cast(models.Capabilities, await self._request("GET", "/v2/capabilities"))
 
 
 class AsyncLanguages:
@@ -65,62 +65,74 @@ class AsyncLanguages:
     async def list(
         self,
     ) -> models.LanguageList:
-        return cast(models.LanguageList, await self._request("GET", "/v1/languages"))
+        return cast(models.LanguageList, await self._request("GET", "/v2/languages"))
 
 
 class AsyncMembers:
     def __init__(self, request: AsyncRequest) -> None:
         self._request = request
 
-    async def upsert(self, id: str, profile: Payload) -> models.MemberResult:
+    async def patch(self, local_id: str | int, changes: Payload) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            await self._request(
+                "PATCH", f"/v2/members/{_segment(str(local_id))}", body=changes
+            ),
+        )
+
+    async def upsert(self, id: str | int, profile: Payload) -> models.MemberResult:
         return cast(
             models.MemberResult,
-            await self._request("PUT", f"/v1/members/{_segment(id)}", body=profile),
+            await self._request(
+                "PUT", f"/v2/members/{_segment(str(id))}", body=profile
+            ),
         )
 
     async def upsert_batch(self, items: Sequence[Payload]) -> models.BatchResult:
         return cast(
             models.BatchResult,
-            await self._request("PUT", "/v1/members", body={"items": items}),
+            await self._request("PUT", "/v2/members", body={"items": items}),
         )
 
-    async def touch_batch(self, external_ids: Sequence[str]) -> models.ActivityResult:
+    async def touch_batch(
+        self, external_ids: Sequence[str | int]
+    ) -> models.ActivityResult:
         return cast(
             models.ActivityResult,
             await self._request(
-                "POST", "/v1/activity", body={"external_ids": external_ids}
+                "POST", "/v2/activity", body={"local_ids": external_ids}
             ),
         )
 
     async def touch(self, id: str) -> dict[str, Any]:
         return cast(
             dict[str, Any],
-            await self._request("POST", f"/v1/members/{_segment(id)}/active"),
+            await self._request("POST", f"/v2/members/{_segment(id)}/active"),
         )
 
     async def deactivate(self, id: str) -> dict[str, Any]:
         return cast(
             dict[str, Any],
-            await self._request("POST", f"/v1/members/{_segment(id)}/deactivate"),
+            await self._request("POST", f"/v2/members/{_segment(id)}/deactivate"),
         )
 
     async def restore(self, id: str) -> dict[str, Any]:
         return cast(
             dict[str, Any],
-            await self._request("POST", f"/v1/members/{_segment(id)}/restore"),
+            await self._request("POST", f"/v2/members/{_segment(id)}/restore"),
         )
 
     async def reinstate(self, id: str) -> dict[str, Any]:
         return cast(
             dict[str, Any],
-            await self._request("POST", f"/v1/members/{_segment(id)}/reinstate"),
+            await self._request("POST", f"/v2/members/{_segment(id)}/reinstate"),
         )
 
     async def remove(self, id: str, reason: str) -> dict[str, Any]:
         return cast(
             dict[str, Any],
             await self._request(
-                "DELETE", f"/v1/members/{_segment(id)}", query={"reason": reason}
+                "DELETE", f"/v2/members/{_segment(id)}", query={"reason": reason}
             ),
         )
 
@@ -136,7 +148,7 @@ class AsyncFeed:
             models.FeedPage,
             await self._request(
                 "GET",
-                f"/v1/members/{_segment(id)}/feed",
+                f"/v2/members/{_segment(id)}/feed",
                 query=filters,
                 headers={"X-Feed-Request-Ref": request_ref},
             ),
@@ -153,7 +165,7 @@ class AsyncLikes:
         return cast(
             models.LikeResult,
             await self._request(
-                "POST", "/v1/likes", body=like, headers={"X-Action-Ref": action_ref}
+                "POST", "/v2/likes", body=like, headers={"X-Action-Ref": action_ref}
             ),
         )
 
@@ -164,7 +176,7 @@ class AsyncLikes:
             dict[str, Any],
             await self._request(
                 "DELETE",
-                f"/v1/likes/{_segment(to)}",
+                f"/v2/likes/{_segment(to)}",
                 query={"from": sender},
                 headers={"X-Action-Ref": action_ref},
             ),
@@ -177,7 +189,7 @@ class AsyncLikes:
             dict[str, Any],
             await self._request(
                 "DELETE",
-                f"/v1/dislikes/{_segment(to)}",
+                f"/v2/dislikes/{_segment(to)}",
                 query={"from": sender},
                 headers={"X-Action-Ref": action_ref},
             ),
@@ -187,21 +199,21 @@ class AsyncLikes:
         return cast(
             dict[str, Any],
             await self._request(
-                "POST", "/v1/dislikes", body={"from": sender, "to": to}
+                "POST", "/v2/dislikes", body={"from": sender, "to": to}
             ),
         )
 
     async def dislike_batch(self, items: Sequence[Payload]) -> dict[str, Any]:
         return cast(
             dict[str, Any],
-            await self._request("POST", "/v1/dislikes", body={"items": items}),
+            await self._request("POST", "/v2/dislikes", body={"items": items}),
         )
 
     async def list(self, id: str, limit: int | None = None) -> models.LikePage:
         return cast(
             models.LikePage,
             await self._request(
-                "GET", f"/v1/members/{_segment(id)}/likes", query={"limit": limit}
+                "GET", f"/v2/members/{_segment(id)}/likes", query={"limit": limit}
             ),
         )
 
@@ -211,12 +223,12 @@ class AsyncIntegration:
         self._request = request
 
     async def get(self) -> models.Integration:
-        return cast(models.Integration, await self._request("GET", "/v1/integration"))
+        return cast(models.Integration, await self._request("GET", "/v2/integration"))
 
     async def update(self, input: models.IntegrationUpdate) -> models.Integration:
         return cast(
             models.Integration,
-            await self._request("PATCH", "/v1/integration", body=input),
+            await self._request("PATCH", "/v2/integration", body=input),
         )
 
 
@@ -231,7 +243,7 @@ class AsyncMedia:
             MediaResponse,
             await self._request(
                 "GET",
-                f"/v1/media/video/{_segment(asset)}",
+                f"/v2/media/video/{_segment(asset)}",
                 headers={"Range": byte_range},
                 media=("video/mp4", "image/jpeg", "image/png", "image/webp"),
             ),
@@ -244,7 +256,7 @@ class AsyncMedia:
             MediaResponse,
             await self._request(
                 "HEAD",
-                f"/v1/media/video/{_segment(asset)}",
+                f"/v2/media/video/{_segment(asset)}",
                 headers={"Range": byte_range},
                 media=("video/mp4", "image/jpeg", "image/png", "image/webp"),
             ),
@@ -262,7 +274,7 @@ class AsyncMatches:
             models.MatchCapabilities,
             await self._request(
                 "GET",
-                f"/v1/matches/{_segment(match_id)}/capabilities",
+                f"/v2/matches/{_segment(match_id)}/capabilities",
                 query={"as": viewer},
             ),
         )
@@ -270,7 +282,7 @@ class AsyncMatches:
     async def list(self, id: str) -> models.MatchPage:
         return cast(
             models.MatchPage,
-            await self._request("GET", f"/v1/members/{_segment(id)}/matches"),
+            await self._request("GET", f"/v2/members/{_segment(id)}/matches"),
         )
 
     async def end(
@@ -280,7 +292,7 @@ class AsyncMatches:
             dict[str, Any],
             await self._request(
                 "DELETE",
-                f"/v1/matches/{_segment(match_id)}",
+                f"/v2/matches/{_segment(match_id)}",
                 query={"by": by, "erase": erase, "cooldown_days": cooldown_days},
             ),
         )
@@ -289,7 +301,7 @@ class AsyncMatches:
         return cast(
             dict[str, Any],
             await self._request(
-                "POST", f"/v1/matches/{_segment(match_id)}/clear", body={"as": actor}
+                "POST", f"/v2/matches/{_segment(match_id)}/clear", body={"as": actor}
             ),
         )
 
@@ -298,6 +310,30 @@ class AsyncMessages:
     def __init__(self, request: AsyncRequest) -> None:
         self._request = request
 
+    async def remove(
+        self, match_id: str, message_id: str, local_id: str | int
+    ) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            await self._request(
+                "DELETE",
+                f"/v2/matches/{_segment(str(match_id))}/messages/{_segment(str(message_id))}",
+                query={"local_id": local_id},
+            ),
+        )
+
+    async def mark_read_with_sharing(
+        self, match_id: str, local_id: str | int, up_to: str, share: bool
+    ) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            await self._request(
+                "POST",
+                f"/v2/matches/{_segment(str(match_id))}/read",
+                body={"local_id": local_id, "up_to": up_to, "share": share},
+            ),
+        )
+
     async def send_photo(
         self, match_id: str, input: models.PhotoMessageInput
     ) -> models.Message:
@@ -305,7 +341,7 @@ class AsyncMessages:
             models.Message,
             await self._request(
                 "POST",
-                f"/v1/matches/{_segment(match_id)}/photos",
+                f"/v2/matches/{_segment(match_id)}/photos",
                 body=input,
             ),
         )
@@ -317,7 +353,7 @@ class AsyncMessages:
             models.Message,
             await self._request(
                 "POST",
-                f"/v1/matches/{_segment(match_id)}/voice",
+                f"/v2/matches/{_segment(match_id)}/voice",
                 body=input,
             ),
         )
@@ -329,7 +365,7 @@ class AsyncMessages:
             models.Message,
             await self._request(
                 "POST",
-                f"/v1/matches/{_segment(match_id)}/video-note",
+                f"/v2/matches/{_segment(match_id)}/video-note",
                 body=input,
             ),
         )
@@ -337,7 +373,7 @@ class AsyncMessages:
     async def get_photo(
         self, match_id: str, message_id: str, viewer: str
     ) -> MediaResponse:
-        path = f"/v1/matches/{_segment(match_id)}/messages/{_segment(message_id)}/photo"
+        path = f"/v2/matches/{_segment(match_id)}/messages/{_segment(message_id)}/photo"
         return cast(
             MediaResponse,
             await self._request(
@@ -351,7 +387,7 @@ class AsyncMessages:
     async def get_voice(
         self, match_id: str, message_id: str, viewer: str, byte_range: str | None = None
     ) -> MediaResponse:
-        path = f"/v1/matches/{_segment(match_id)}/messages/{_segment(message_id)}/voice"
+        path = f"/v2/matches/{_segment(match_id)}/messages/{_segment(message_id)}/voice"
         return cast(
             MediaResponse,
             await self._request(
@@ -366,7 +402,7 @@ class AsyncMessages:
     async def get_video_note(
         self, match_id: str, message_id: str, viewer: str, byte_range: str | None = None
     ) -> MediaResponse:
-        path = f"/v1/matches/{_segment(match_id)}/messages/{_segment(message_id)}/video-note"
+        path = f"/v2/matches/{_segment(match_id)}/messages/{_segment(message_id)}/video-note"
         return cast(
             MediaResponse,
             await self._request(
@@ -381,14 +417,14 @@ class AsyncMessages:
     async def set_like(
         self, match_id: str, message_id: str, viewer: str, liked: bool
     ) -> None:
-        path = f"/v1/matches/{_segment(match_id)}/messages/{_segment(message_id)}/like"
+        path = f"/v2/matches/{_segment(match_id)}/messages/{_segment(message_id)}/like"
         await self._request("PUT", path, body={"as": viewer, "liked": liked})
 
     async def send(self, match_id: str, message: Payload) -> models.Message:
         return cast(
             models.Message,
             await self._request(
-                "POST", f"/v1/matches/{_segment(match_id)}/messages", body=message
+                "POST", f"/v2/matches/{_segment(match_id)}/messages", body=message
             ),
         )
 
@@ -403,7 +439,7 @@ class AsyncMessages:
             models.MessagePage,
             await self._request(
                 "GET",
-                f"/v1/matches/{_segment(match_id)}/messages",
+                f"/v2/matches/{_segment(match_id)}/messages",
                 query={"as": actor, "before": before, "limit": limit},
             ),
         )
@@ -413,7 +449,7 @@ class AsyncMessages:
             dict[str, Any],
             await self._request(
                 "POST",
-                f"/v1/matches/{_segment(match_id)}/read",
+                f"/v2/matches/{_segment(match_id)}/read",
                 body={"as": actor, "up_to": up_to},
             ),
         )
@@ -427,7 +463,7 @@ class AsyncEvents:
         return cast(
             models.EventPage,
             await self._request(
-                "GET", "/v1/events", query={"after": after, "limit": limit}
+                "GET", "/v2/events", query={"after": after, "limit": limit}
             ),
         )
 
@@ -436,11 +472,94 @@ class AsyncModeration:
     def __init__(self, request: AsyncRequest) -> None:
         self._request = request
 
+    async def blocks(
+        self, local_id: str | int, after: str | None = None
+    ) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            await self._request(
+                "GET",
+                f"/v2/members/{_segment(str(local_id))}/blocks",
+                query={"after": after},
+            ),
+        )
+
+    async def unblock(self, local_id: str | int, block_id: str) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            await self._request(
+                "DELETE",
+                f"/v2/members/{_segment(str(local_id))}/blocks/{_segment(str(block_id))}",
+            ),
+        )
+
+    async def member(self, local_id: str | int) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            await self._request(
+                "GET", "/v2/moderation/member", query={"local_id": local_id}
+            ),
+        )
+
+    async def member_action(self, input: Payload) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            await self._request("POST", "/v2/moderation/member", body=input),
+        )
+
+    async def cases(
+        self, state: str | None = None, offset: int | None = None
+    ) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            await self._request(
+                "GET", "/v2/moderation/cases", query={"state": state, "offset": offset}
+            ),
+        )
+
+    async def evidence(self, case_id: str) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            await self._request(
+                "POST", f"/v2/moderation/cases/{_segment(str(case_id))}/evidence"
+            ),
+        )
+
+    async def material(self, case_id: str, item_id: str) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            await self._request(
+                "POST",
+                f"/v2/moderation/cases/{_segment(str(case_id))}/materials/{_segment(str(item_id))}",
+            ),
+        )
+
+    async def context(self, case_id: str, item_id: str, reason: str) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            await self._request(
+                "POST",
+                f"/v2/moderation/cases/{_segment(str(case_id))}/materials/{_segment(str(item_id))}/context",
+                body={"reason": reason},
+            ),
+        )
+
+    async def act(self, input: Payload) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            await self._request("POST", "/v2/moderation/actions", body=input),
+        )
+
+    async def report_item(self, input: Payload) -> dict[str, Any]:
+        return cast(
+            dict[str, Any], await self._request("POST", "/v2/reports", body=input)
+        )
+
     async def block(self, sender: str, to: str, erase: bool = False) -> dict[str, Any]:
         return cast(
             dict[str, Any],
             await self._request(
-                "POST", "/v1/blocks", body={"from": sender, "to": to, "erase": erase}
+                "POST", "/v2/blocks", body={"from": sender, "to": to, "erase": erase}
             ),
         )
 
@@ -451,7 +570,7 @@ class AsyncModeration:
             dict[str, Any],
             await self._request(
                 "POST",
-                "/v1/reports",
+                "/v2/reports",
                 body={"from": sender, "to": to, "reason": reason, "comment": comment},
             ),
         )
@@ -468,7 +587,7 @@ class AsyncPhotos:
             models.PhotoCheck,
             await self._request(
                 "POST",
-                "/v1/photo-checks",
+                "/v2/photo-checks",
                 body={
                     "ref": ref,
                     "lang": lang,
@@ -481,7 +600,7 @@ class AsyncPhotos:
     async def get_check(self, id: str) -> models.PhotoCheck:
         return cast(
             models.PhotoCheck,
-            await self._request("GET", f"/v1/photo-checks/{_segment(id)}"),
+            await self._request("GET", f"/v2/photo-checks/{_segment(id)}"),
         )
 
     async def browse(self, viewer: str, peer: str, key: str) -> Photo:
@@ -489,7 +608,7 @@ class AsyncPhotos:
             Photo,
             await self._request(
                 "GET",
-                f"/v1/members/{_segment(viewer)}/photos/{_segment(peer)}/{_segment(key)}",
+                f"/v2/members/{_segment(viewer)}/photos/{_segment(peer)}/{_segment(key)}",
             ),
         )
 
@@ -501,19 +620,19 @@ class AsyncCommerce:
     async def catalog(
         self,
     ) -> dict[str, Any]:
-        return cast(dict[str, Any], await self._request("GET", "/v1/commerce/catalog"))
+        return cast(dict[str, Any], await self._request("GET", "/v2/commerce/catalog"))
 
     async def balance(
         self,
     ) -> dict[str, Any]:
-        return cast(dict[str, Any], await self._request("GET", "/v1/commerce/balance"))
+        return cast(dict[str, Any], await self._request("GET", "/v2/commerce/balance"))
 
     async def quote(self, member: str, sku: str, quantity: int) -> dict[str, Any]:
         return cast(
             dict[str, Any],
             await self._request(
                 "POST",
-                "/v1/commerce/quotes",
+                "/v2/commerce/quotes",
                 body={"member": member, "sku": sku, "quantity": quantity},
             ),
         )
@@ -523,7 +642,7 @@ class AsyncCommerce:
             dict[str, Any],
             await self._request(
                 "POST",
-                "/v1/commerce/orders",
+                "/v2/commerce/orders",
                 body={"quote_id": quote_id, "external_order_ref": external_order_ref},
             ),
         )
@@ -531,13 +650,13 @@ class AsyncCommerce:
     async def grants(self, id: str) -> dict[str, Any]:
         return cast(
             dict[str, Any],
-            await self._request("GET", f"/v1/members/{_segment(id)}/entitlements"),
+            await self._request("GET", f"/v2/members/{_segment(id)}/entitlements"),
         )
 
     async def incognito(self, id: str) -> dict[str, Any]:
         return cast(
             dict[str, Any],
-            await self._request("GET", f"/v1/members/{_segment(id)}/incognito"),
+            await self._request("GET", f"/v2/members/{_segment(id)}/incognito"),
         )
 
     async def set_incognito(self, id: str, enabled: bool) -> dict[str, Any]:
@@ -545,7 +664,7 @@ class AsyncCommerce:
             dict[str, Any],
             await self._request(
                 "PUT",
-                f"/v1/members/{_segment(id)}/incognito",
+                f"/v2/members/{_segment(id)}/incognito",
                 body={"enabled": enabled},
             ),
         )
@@ -553,7 +672,7 @@ class AsyncCommerce:
     async def boost(self, id: str) -> dict[str, Any]:
         return cast(
             dict[str, Any],
-            await self._request("GET", f"/v1/members/{_segment(id)}/boost"),
+            await self._request("GET", f"/v2/members/{_segment(id)}/boost"),
         )
 
     async def set_delivery(self, format: str, enabled: bool) -> dict[str, Any]:
@@ -561,7 +680,7 @@ class AsyncCommerce:
             dict[str, Any],
             await self._request(
                 "PUT",
-                "/v1/commerce/delivery",
+                "/v2/commerce/delivery",
                 body={"format": format, "enabled": enabled},
             ),
         )

@@ -52,7 +52,7 @@ class Capabilities:
     def get(
         self,
     ) -> models.Capabilities:
-        return cast(models.Capabilities, self._request("GET", "/v1/capabilities"))
+        return cast(models.Capabilities, self._request("GET", "/v2/capabilities"))
 
 
 class Languages:
@@ -62,58 +62,66 @@ class Languages:
     def list(
         self,
     ) -> models.LanguageList:
-        return cast(models.LanguageList, self._request("GET", "/v1/languages"))
+        return cast(models.LanguageList, self._request("GET", "/v2/languages"))
 
 
 class Members:
     def __init__(self, request: Request) -> None:
         self._request = request
 
-    def upsert(self, id: str, profile: Payload) -> models.MemberResult:
+    def patch(self, local_id: str | int, changes: Payload) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request(
+                "PATCH", f"/v2/members/{_segment(str(local_id))}", body=changes
+            ),
+        )
+
+    def upsert(self, id: str | int, profile: Payload) -> models.MemberResult:
         return cast(
             models.MemberResult,
-            self._request("PUT", f"/v1/members/{_segment(id)}", body=profile),
+            self._request("PUT", f"/v2/members/{_segment(str(id))}", body=profile),
         )
 
     def upsert_batch(self, items: Sequence[Payload]) -> models.BatchResult:
         return cast(
             models.BatchResult,
-            self._request("PUT", "/v1/members", body={"items": items}),
+            self._request("PUT", "/v2/members", body={"items": items}),
         )
 
-    def touch_batch(self, external_ids: Sequence[str]) -> models.ActivityResult:
+    def touch_batch(self, external_ids: Sequence[str | int]) -> models.ActivityResult:
         return cast(
             models.ActivityResult,
-            self._request("POST", "/v1/activity", body={"external_ids": external_ids}),
+            self._request("POST", "/v2/activity", body={"local_ids": external_ids}),
         )
 
     def touch(self, id: str) -> dict[str, Any]:
         return cast(
-            dict[str, Any], self._request("POST", f"/v1/members/{_segment(id)}/active")
+            dict[str, Any], self._request("POST", f"/v2/members/{_segment(id)}/active")
         )
 
     def deactivate(self, id: str) -> dict[str, Any]:
         return cast(
             dict[str, Any],
-            self._request("POST", f"/v1/members/{_segment(id)}/deactivate"),
+            self._request("POST", f"/v2/members/{_segment(id)}/deactivate"),
         )
 
     def restore(self, id: str) -> dict[str, Any]:
         return cast(
-            dict[str, Any], self._request("POST", f"/v1/members/{_segment(id)}/restore")
+            dict[str, Any], self._request("POST", f"/v2/members/{_segment(id)}/restore")
         )
 
     def reinstate(self, id: str) -> dict[str, Any]:
         return cast(
             dict[str, Any],
-            self._request("POST", f"/v1/members/{_segment(id)}/reinstate"),
+            self._request("POST", f"/v2/members/{_segment(id)}/reinstate"),
         )
 
     def remove(self, id: str, reason: str) -> dict[str, Any]:
         return cast(
             dict[str, Any],
             self._request(
-                "DELETE", f"/v1/members/{_segment(id)}", query={"reason": reason}
+                "DELETE", f"/v2/members/{_segment(id)}", query={"reason": reason}
             ),
         )
 
@@ -129,7 +137,7 @@ class Feed:
             models.FeedPage,
             self._request(
                 "GET",
-                f"/v1/members/{_segment(id)}/feed",
+                f"/v2/members/{_segment(id)}/feed",
                 query=filters,
                 headers={"X-Feed-Request-Ref": request_ref},
             ),
@@ -144,7 +152,7 @@ class Likes:
         return cast(
             models.LikeResult,
             self._request(
-                "POST", "/v1/likes", body=like, headers={"X-Action-Ref": action_ref}
+                "POST", "/v2/likes", body=like, headers={"X-Action-Ref": action_ref}
             ),
         )
 
@@ -155,7 +163,7 @@ class Likes:
             dict[str, Any],
             self._request(
                 "DELETE",
-                f"/v1/likes/{_segment(to)}",
+                f"/v2/likes/{_segment(to)}",
                 query={"from": sender},
                 headers={"X-Action-Ref": action_ref},
             ),
@@ -168,7 +176,7 @@ class Likes:
             dict[str, Any],
             self._request(
                 "DELETE",
-                f"/v1/dislikes/{_segment(to)}",
+                f"/v2/dislikes/{_segment(to)}",
                 query={"from": sender},
                 headers={"X-Action-Ref": action_ref},
             ),
@@ -177,19 +185,19 @@ class Likes:
     def dislike(self, sender: str, to: str) -> dict[str, Any]:
         return cast(
             dict[str, Any],
-            self._request("POST", "/v1/dislikes", body={"from": sender, "to": to}),
+            self._request("POST", "/v2/dislikes", body={"from": sender, "to": to}),
         )
 
     def dislike_batch(self, items: Sequence[Payload]) -> dict[str, Any]:
         return cast(
-            dict[str, Any], self._request("POST", "/v1/dislikes", body={"items": items})
+            dict[str, Any], self._request("POST", "/v2/dislikes", body={"items": items})
         )
 
     def list(self, id: str, limit: int | None = None) -> models.LikePage:
         return cast(
             models.LikePage,
             self._request(
-                "GET", f"/v1/members/{_segment(id)}/likes", query={"limit": limit}
+                "GET", f"/v2/members/{_segment(id)}/likes", query={"limit": limit}
             ),
         )
 
@@ -199,11 +207,11 @@ class Integration:
         self._request = request
 
     def get(self) -> models.Integration:
-        return cast(models.Integration, self._request("GET", "/v1/integration"))
+        return cast(models.Integration, self._request("GET", "/v2/integration"))
 
     def update(self, input: models.IntegrationUpdate) -> models.Integration:
         return cast(
-            models.Integration, self._request("PATCH", "/v1/integration", body=input)
+            models.Integration, self._request("PATCH", "/v2/integration", body=input)
         )
 
 
@@ -216,7 +224,7 @@ class Media:
             MediaResponse,
             self._request(
                 "GET",
-                f"/v1/media/video/{_segment(asset)}",
+                f"/v2/media/video/{_segment(asset)}",
                 headers={"Range": byte_range},
                 media=("video/mp4", "image/jpeg", "image/png", "image/webp"),
             ),
@@ -227,7 +235,7 @@ class Media:
             MediaResponse,
             self._request(
                 "HEAD",
-                f"/v1/media/video/{_segment(asset)}",
+                f"/v2/media/video/{_segment(asset)}",
                 headers={"Range": byte_range},
                 media=("video/mp4", "image/jpeg", "image/png", "image/webp"),
             ),
@@ -240,7 +248,7 @@ class Matches:
             models.MatchCapabilities,
             self._request(
                 "GET",
-                f"/v1/matches/{_segment(match_id)}/capabilities",
+                f"/v2/matches/{_segment(match_id)}/capabilities",
                 query={"as": viewer},
             ),
         )
@@ -251,7 +259,7 @@ class Matches:
     def list(self, id: str) -> models.MatchPage:
         return cast(
             models.MatchPage,
-            self._request("GET", f"/v1/members/{_segment(id)}/matches"),
+            self._request("GET", f"/v2/members/{_segment(id)}/matches"),
         )
 
     def end(
@@ -261,7 +269,7 @@ class Matches:
             dict[str, Any],
             self._request(
                 "DELETE",
-                f"/v1/matches/{_segment(match_id)}",
+                f"/v2/matches/{_segment(match_id)}",
                 query={"by": by, "erase": erase, "cooldown_days": cooldown_days},
             ),
         )
@@ -270,7 +278,7 @@ class Matches:
         return cast(
             dict[str, Any],
             self._request(
-                "POST", f"/v1/matches/{_segment(match_id)}/clear", body={"as": actor}
+                "POST", f"/v2/matches/{_segment(match_id)}/clear", body={"as": actor}
             ),
         )
 
@@ -283,7 +291,7 @@ class Messages:
             models.Message,
             self._request(
                 "POST",
-                f"/v1/matches/{_segment(match_id)}/photos",
+                f"/v2/matches/{_segment(match_id)}/photos",
                 body=input,
             ),
         )
@@ -295,7 +303,7 @@ class Messages:
             models.Message,
             self._request(
                 "POST",
-                f"/v1/matches/{_segment(match_id)}/voice",
+                f"/v2/matches/{_segment(match_id)}/voice",
                 body=input,
             ),
         )
@@ -307,13 +315,13 @@ class Messages:
             models.Message,
             self._request(
                 "POST",
-                f"/v1/matches/{_segment(match_id)}/video-note",
+                f"/v2/matches/{_segment(match_id)}/video-note",
                 body=input,
             ),
         )
 
     def get_photo(self, match_id: str, message_id: str, viewer: str) -> MediaResponse:
-        path = f"/v1/matches/{_segment(match_id)}/messages/{_segment(message_id)}/photo"
+        path = f"/v2/matches/{_segment(match_id)}/messages/{_segment(message_id)}/photo"
         return cast(
             MediaResponse,
             self._request(
@@ -327,7 +335,7 @@ class Messages:
     def get_voice(
         self, match_id: str, message_id: str, viewer: str, byte_range: str | None = None
     ) -> MediaResponse:
-        path = f"/v1/matches/{_segment(match_id)}/messages/{_segment(message_id)}/voice"
+        path = f"/v2/matches/{_segment(match_id)}/messages/{_segment(message_id)}/voice"
         return cast(
             MediaResponse,
             self._request(
@@ -342,7 +350,7 @@ class Messages:
     def get_video_note(
         self, match_id: str, message_id: str, viewer: str, byte_range: str | None = None
     ) -> MediaResponse:
-        path = f"/v1/matches/{_segment(match_id)}/messages/{_segment(message_id)}/video-note"
+        path = f"/v2/matches/{_segment(match_id)}/messages/{_segment(message_id)}/video-note"
         return cast(
             MediaResponse,
             self._request(
@@ -357,17 +365,41 @@ class Messages:
     def set_like(
         self, match_id: str, message_id: str, viewer: str, liked: bool
     ) -> None:
-        path = f"/v1/matches/{_segment(match_id)}/messages/{_segment(message_id)}/like"
+        path = f"/v2/matches/{_segment(match_id)}/messages/{_segment(message_id)}/like"
         self._request("PUT", path, body={"as": viewer, "liked": liked})
 
     def __init__(self, request: Request) -> None:
         self._request = request
 
+    def remove(
+        self, match_id: str, message_id: str, local_id: str | int
+    ) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request(
+                "DELETE",
+                f"/v2/matches/{_segment(str(match_id))}/messages/{_segment(str(message_id))}",
+                query={"local_id": local_id},
+            ),
+        )
+
+    def mark_read_with_sharing(
+        self, match_id: str, local_id: str | int, up_to: str, share: bool
+    ) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request(
+                "POST",
+                f"/v2/matches/{_segment(str(match_id))}/read",
+                body={"local_id": local_id, "up_to": up_to, "share": share},
+            ),
+        )
+
     def send(self, match_id: str, message: Payload) -> models.Message:
         return cast(
             models.Message,
             self._request(
-                "POST", f"/v1/matches/{_segment(match_id)}/messages", body=message
+                "POST", f"/v2/matches/{_segment(match_id)}/messages", body=message
             ),
         )
 
@@ -382,7 +414,7 @@ class Messages:
             models.MessagePage,
             self._request(
                 "GET",
-                f"/v1/matches/{_segment(match_id)}/messages",
+                f"/v2/matches/{_segment(match_id)}/messages",
                 query={"as": actor, "before": before, "limit": limit},
             ),
         )
@@ -392,7 +424,7 @@ class Messages:
             dict[str, Any],
             self._request(
                 "POST",
-                f"/v1/matches/{_segment(match_id)}/read",
+                f"/v2/matches/{_segment(match_id)}/read",
                 body={"as": actor, "up_to": up_to},
             ),
         )
@@ -405,7 +437,7 @@ class Events:
     def list(self, after: int = 0, limit: int = 100) -> models.EventPage:
         return cast(
             models.EventPage,
-            self._request("GET", "/v1/events", query={"after": after, "limit": limit}),
+            self._request("GET", "/v2/events", query={"after": after, "limit": limit}),
         )
 
 
@@ -413,11 +445,86 @@ class Moderation:
     def __init__(self, request: Request) -> None:
         self._request = request
 
+    def blocks(self, local_id: str | int, after: str | None = None) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request(
+                "GET",
+                f"/v2/members/{_segment(str(local_id))}/blocks",
+                query={"after": after},
+            ),
+        )
+
+    def unblock(self, local_id: str | int, block_id: str) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request(
+                "DELETE",
+                f"/v2/members/{_segment(str(local_id))}/blocks/{_segment(str(block_id))}",
+            ),
+        )
+
+    def member(self, local_id: str | int) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request("GET", "/v2/moderation/member", query={"local_id": local_id}),
+        )
+
+    def member_action(self, input: Payload) -> dict[str, Any]:
+        return cast(
+            dict[str, Any], self._request("POST", "/v2/moderation/member", body=input)
+        )
+
+    def cases(
+        self, state: str | None = None, offset: int | None = None
+    ) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request(
+                "GET", "/v2/moderation/cases", query={"state": state, "offset": offset}
+            ),
+        )
+
+    def evidence(self, case_id: str) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request(
+                "POST", f"/v2/moderation/cases/{_segment(str(case_id))}/evidence"
+            ),
+        )
+
+    def material(self, case_id: str, item_id: str) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request(
+                "POST",
+                f"/v2/moderation/cases/{_segment(str(case_id))}/materials/{_segment(str(item_id))}",
+            ),
+        )
+
+    def context(self, case_id: str, item_id: str, reason: str) -> dict[str, Any]:
+        return cast(
+            dict[str, Any],
+            self._request(
+                "POST",
+                f"/v2/moderation/cases/{_segment(str(case_id))}/materials/{_segment(str(item_id))}/context",
+                body={"reason": reason},
+            ),
+        )
+
+    def act(self, input: Payload) -> dict[str, Any]:
+        return cast(
+            dict[str, Any], self._request("POST", "/v2/moderation/actions", body=input)
+        )
+
+    def report_item(self, input: Payload) -> dict[str, Any]:
+        return cast(dict[str, Any], self._request("POST", "/v2/reports", body=input))
+
     def block(self, sender: str, to: str, erase: bool = False) -> dict[str, Any]:
         return cast(
             dict[str, Any],
             self._request(
-                "POST", "/v1/blocks", body={"from": sender, "to": to, "erase": erase}
+                "POST", "/v2/blocks", body={"from": sender, "to": to, "erase": erase}
             ),
         )
 
@@ -428,7 +535,7 @@ class Moderation:
             dict[str, Any],
             self._request(
                 "POST",
-                "/v1/reports",
+                "/v2/reports",
                 body={"from": sender, "to": to, "reason": reason, "comment": comment},
             ),
         )
@@ -445,7 +552,7 @@ class Photos:
             models.PhotoCheck,
             self._request(
                 "POST",
-                "/v1/photo-checks",
+                "/v2/photo-checks",
                 body={
                     "ref": ref,
                     "lang": lang,
@@ -457,7 +564,7 @@ class Photos:
 
     def get_check(self, id: str) -> models.PhotoCheck:
         return cast(
-            models.PhotoCheck, self._request("GET", f"/v1/photo-checks/{_segment(id)}")
+            models.PhotoCheck, self._request("GET", f"/v2/photo-checks/{_segment(id)}")
         )
 
     def browse(self, viewer: str, peer: str, key: str) -> Photo:
@@ -465,7 +572,7 @@ class Photos:
             Photo,
             self._request(
                 "GET",
-                f"/v1/members/{_segment(viewer)}/photos/{_segment(peer)}/{_segment(key)}",
+                f"/v2/members/{_segment(viewer)}/photos/{_segment(peer)}/{_segment(key)}",
             ),
         )
 
@@ -477,19 +584,19 @@ class Commerce:
     def catalog(
         self,
     ) -> dict[str, Any]:
-        return cast(dict[str, Any], self._request("GET", "/v1/commerce/catalog"))
+        return cast(dict[str, Any], self._request("GET", "/v2/commerce/catalog"))
 
     def balance(
         self,
     ) -> dict[str, Any]:
-        return cast(dict[str, Any], self._request("GET", "/v1/commerce/balance"))
+        return cast(dict[str, Any], self._request("GET", "/v2/commerce/balance"))
 
     def quote(self, member: str, sku: str, quantity: int) -> dict[str, Any]:
         return cast(
             dict[str, Any],
             self._request(
                 "POST",
-                "/v1/commerce/quotes",
+                "/v2/commerce/quotes",
                 body={"member": member, "sku": sku, "quantity": quantity},
             ),
         )
@@ -499,7 +606,7 @@ class Commerce:
             dict[str, Any],
             self._request(
                 "POST",
-                "/v1/commerce/orders",
+                "/v2/commerce/orders",
                 body={"quote_id": quote_id, "external_order_ref": external_order_ref},
             ),
         )
@@ -507,13 +614,13 @@ class Commerce:
     def grants(self, id: str) -> dict[str, Any]:
         return cast(
             dict[str, Any],
-            self._request("GET", f"/v1/members/{_segment(id)}/entitlements"),
+            self._request("GET", f"/v2/members/{_segment(id)}/entitlements"),
         )
 
     def incognito(self, id: str) -> dict[str, Any]:
         return cast(
             dict[str, Any],
-            self._request("GET", f"/v1/members/{_segment(id)}/incognito"),
+            self._request("GET", f"/v2/members/{_segment(id)}/incognito"),
         )
 
     def set_incognito(self, id: str, enabled: bool) -> dict[str, Any]:
@@ -521,14 +628,14 @@ class Commerce:
             dict[str, Any],
             self._request(
                 "PUT",
-                f"/v1/members/{_segment(id)}/incognito",
+                f"/v2/members/{_segment(id)}/incognito",
                 body={"enabled": enabled},
             ),
         )
 
     def boost(self, id: str) -> dict[str, Any]:
         return cast(
-            dict[str, Any], self._request("GET", f"/v1/members/{_segment(id)}/boost")
+            dict[str, Any], self._request("GET", f"/v2/members/{_segment(id)}/boost")
         )
 
     def set_delivery(self, format: str, enabled: bool) -> dict[str, Any]:
@@ -536,7 +643,7 @@ class Commerce:
             dict[str, Any],
             self._request(
                 "PUT",
-                "/v1/commerce/delivery",
+                "/v2/commerce/delivery",
                 body={"format": format, "enabled": enabled},
             ),
         )

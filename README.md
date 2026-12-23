@@ -5,7 +5,7 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/pereval-dating/pereval-python/blob/main/LICENSE)
 [API documentation](https://pereval.dating/en/docs/) · [API reference](https://pereval.dating/en/docs/reference/)
 
-Server-side client for the Pereval partner API, protocol 1.3.0. Keep partner keys on your server. Use separate credentials, event cursors and storage for sandbox and live.
+Server-side client for the Pereval partner API, protocol 2.0.0. Keep partner keys on your server. Use separate credentials, event cursors and storage for sandbox and live.
 
 ## Installation
 
@@ -80,7 +80,7 @@ Use two dedicated test partners with a small feed. Set `PARTNER_A` and `PARTNER_
 MIT license.
 
 
-## API 1.3.0
+## API 2.0.0
 
 Check the platform’s integration settings with `client.integration.get()` and the viewer’s
 directional chat capabilities with `client.matches.capabilities(match_id, viewer)` before enabling attachment controls.
