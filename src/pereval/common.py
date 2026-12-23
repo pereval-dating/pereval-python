@@ -108,10 +108,10 @@ class Protocol:
     ) -> Request:
         fields = {"Content-Type": "application/json"}
         if path not in ("/healthz", "/readyz", "/mcp/demo") and not path.startswith(
-            "/v1/media/video/"
+            "/v2/media/video/"
         ):
             fields["Authorization"] = "Bearer " + self._key
-        if path == "/v1/commerce/orders":
+        if path == "/v2/commerce/orders":
             if not self._commerce.strip():
                 raise ValueError("Missing commerce key")
             fields["X-Commerce-Key"] = self._commerce
@@ -160,7 +160,7 @@ def decode(
         if data != b"ok":
             raise ValueError("Invalid probe response")
         return {}
-    if re.fullmatch("/v1/members/[^/]+/photos/[^/]+/[^/]+", path):
+    if re.fullmatch("/v2/members/[^/]+/photos/[^/]+/[^/]+", path):
         mime = res.headers.get("content-type", "").split(";")[0].strip().lower()
         if (
             res.status_code != 200

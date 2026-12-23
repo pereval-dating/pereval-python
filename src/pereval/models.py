@@ -1,4 +1,4 @@
-"""Wire types for the Pereval partner API, protocol 1.0.1."""
+"""Wire types for the Pereval partner API, protocol 1.4."""
 
 from typing import Any, Literal, TypedDict
 
@@ -47,7 +47,6 @@ Profile = TypedDict(
         "photo_verified": bool,
         "verified_by": NotRequired[Literal["partner"]],
         "intents": list[str],
-        "arrangement_role": NotRequired[str],
         "height_cm": NotRequired[int],
         "super_like": NotRequired[ProfileSuperLike],
     },
@@ -119,8 +118,8 @@ MemberInputConsent = TypedDict(
         "network": bool,
         "cross_language": NotRequired[bool],
         "world": NotRequired[bool],
-        "given_at": str,
-        "text_version": str,
+        "given_at": NotRequired[str],
+        "text_version": NotRequired[str],
     },
 )
 
@@ -151,21 +150,21 @@ MemberInput = TypedDict(
     {
         "consent": MemberInputConsent,
         "display_name": str,
-        "birth_year": int,
+        "birth_year": NotRequired[int],
+        "birth_date": NotRequired[str],
+        "updated_at": NotRequired[str],
+        "share_read_receipts": NotRequired[bool],
         "gender": Literal["male", "female"],
-        "age_min": int,
-        "age_max": int,
+        "age_min": NotRequired[int],
+        "age_max": NotRequired[int],
         "languages": list[str],
-        "city": MemberInputCity,
+        "city": NotRequired[MemberInputCity],
         "bio": NotRequired[str],
         "photos": list[str],
         "videos": NotRequired[list[Video]],
         "photo_verified": NotRequired[bool],
         "verification": NotRequired[MemberInputVerification],
-        "intents": NotRequired[
-            list[Literal["serious", "casual", "friendship", "arrangement"]]
-        ],
-        "arrangement_role": NotRequired[Literal["provider", "seeker"]],
+        "intents": NotRequired[list[Literal["serious", "casual", "friendship"]]],
         "last_active_at": NotRequired[str],
         "height_cm": NotRequired[int],
         "show_distance": NotRequired[bool],
@@ -212,6 +211,7 @@ BatchMemberError = TypedDict(
 BatchMemberResult = TypedDict(
     "BatchMemberResult",
     {
+        "local_id": NotRequired[str],
         "external_id": str,
         "network_id": NotRequired[str],
         "photo_verified": NotRequired[bool],
@@ -272,7 +272,15 @@ Integration = TypedDict(
 )
 MatchCapabilities = TypedDict(
     "MatchCapabilities",
-    {"can_send_photo": bool, "can_send_voice": bool, "can_send_video_note": bool},
+    {
+        "can_send_text": NotRequired[bool],
+        "can_reply": NotRequired[bool],
+        "can_like_message": NotRequired[bool],
+        "can_receive_read_receipts": NotRequired[bool],
+        "can_send_photo": bool,
+        "can_send_voice": bool,
+        "can_send_video_note": bool,
+    },
 )
 PhotoMessageInput = TypedDict(
     "PhotoMessageInput",

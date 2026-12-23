@@ -1,5 +1,10 @@
 # Changelog
 
+## 2.0.0
+
+- Use Partner API 2.0.0 and the `/v2/` REST namespace.
+- Support local identifiers and updated member, moderation and messaging operations.
+
 ## 1.1.0 — 2026-12-14
 
 - Cover all 53 operations in Partner API 1.3.0.
