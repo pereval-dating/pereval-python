@@ -7,13 +7,15 @@
 
 Server-side client for the Pereval partner API 2.3.0. Keep partner keys on your server. Use separate credentials, event cursors and storage for sandbox and live.
 
-This checkout covers all **88 HTTP operations** in the [API 2.3.0 specification](https://pereval.dating/openapi.yaml), including the optional commerce pilot. Use the source checkout for sandbox testing until the release is published. Pin a reviewed commit or lockfile for reproducible builds.
+Version 2.3.0 covers all **88 HTTP operations** in the [API specification](https://pereval.dating/openapi.yaml), including the optional commerce pilot. Check capabilities with your sandbox key before enabling optional features.
 
 ## Installation
 
-Import the package as `pereval`.
+Use Python 3.10 or newer. Install the package in your virtual environment and import it as `pereval`.
 
-Run `python -m pip install .` from this checkout with Python 3.10 or newer.
+```sh
+python -m pip install pereval-dating==2.3.0
+```
 
 Set `PEREVAL_API_KEY` to your sandbox key. The [quickstart](examples/quickstart.py) checks the mode without writing data.
 
