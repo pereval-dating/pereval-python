@@ -5,11 +5,13 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/pereval-dating/pereval-python/blob/main/LICENSE)
 [API documentation](https://pereval.dating/en/docs/) · [API reference](https://pereval.dating/en/docs/reference/)
 
-Server-side client for the Pereval partner API, protocol 2.0.0. Keep partner keys on your server. Use separate credentials, event cursors and storage for sandbox and live.
+Server-side client for the Pereval partner API 2.3.0. Keep partner keys on your server. Use separate credentials, event cursors and storage for sandbox and live.
+
+This checkout covers all **88 HTTP operations** in the [API 2.3.0 specification](https://pereval.dating/openapi.yaml), including the optional commerce pilot. Use the source checkout for sandbox testing until the release is published. Pin a reviewed commit or lockfile for reproducible builds.
 
 ## Installation
 
-Run `python -m pip install pereval-dating` on Python 3.10+. Import the package as `pereval`.
+Import the package as `pereval`.
 
 Run `python -m pip install .` from this checkout with Python 3.10 or newer.
 
@@ -79,6 +81,49 @@ Use two dedicated test partners with a small feed. Set `PARTNER_A` and `PARTNER_
 
 MIT license.
 
+
+## New in API 2.3.0
+
+Try the [attribute feed example](examples/attributes.py) with a sandbox API origin in `PEREVAL_ORIGIN`, a test key in `PEREVAL_API_KEY` and an existing local member ID in `PEREVAL_LOCAL_ID`. It prints the catalog revision and number of profiles. Requesting a feed may use the sandbox quota.
+
+The base `protocol_version` remains `2.0.0`. Check capabilities per key. A platform without extra fields can keep using the ordinary feed.
+
+- With `gender_preferences`, include `updated_at` when changing `preferred_genders`. Omitting the list on an update preserves the existing choice.
+- With `profile_attributes`, publish a catalog before submitting answers. Use `attribute_mappings` for explicitly reviewed conversions and `attribute_search` for search conditions. A display label alone never establishes a match.
+- With `attribute_audience`, partner and member restrictions both apply. Conditions on unknown values must use `unknown: "exclude"`. Disable liking for cards with `can_like: false`. Never retry by silently dropping a restriction.
+- With `partner_exchange`, both sides must allow exchange. Review the impact before confirming closures. Process `like.withdrawn` and `match.closed` even if your local cache still shows the pair.
+- For replacement writes, fetch the revision, edit the complete set and send it back. On HTTP 409, re-read and resolve the conflict. On 503 `not_ready`, wait before retrying. Keep the same `operation_id` for retries of one reaction and retrieve its receipt after a timeout.
+
+Both Client and AsyncClient expose the methods below. Await each call on AsyncClient.
+
+| Client method | HTTP operation |
+| --- | --- |
+| `attributes.definitions()` | `GET /v2/integration/attribute-definitions` |
+| `attributes.catalogs(partner_id)` | `GET /v2/integration/attribute-catalogs` |
+| `attributes.get_catalog()` | `GET /v2/integration/attributes` |
+| `attributes.set_catalog(input)` | `PUT /v2/integration/attributes` |
+| `attributes.get_mappings()` | `GET /v2/integration/attribute-mappings` |
+| `attributes.set_mappings(input)` | `PUT /v2/integration/attribute-mappings` |
+| `attributes.preview(input)` | `POST /v2/integration/attribute-mappings/preview` |
+| `attributes.get_answers(local_id)` | `GET /v2/members/{local_id}/attributes` |
+| `attributes.set_answers(local_id, input)` | `PUT /v2/members/{local_id}/attributes` |
+| `attributes.feed(local_id, input, request_ref)` | `POST /v2/members/{local_id}/attribute-feed` |
+| `audience.get_partner()` | `GET /v2/integration/audience` |
+| `audience.set_partner(input)` | `PUT /v2/integration/audience` |
+| `audience.get_member(local_id)` | `GET /v2/members/{local_id}/audience` |
+| `audience.set_member(local_id, input)` | `PUT /v2/members/{local_id}/audience` |
+| `exchange.get()` | `GET /v2/integration/exchange` |
+| `exchange.set(input)` | `PUT /v2/integration/exchange` |
+| `reactions.submit(input)` | `POST /v2/reaction-operations` |
+| `reactions.receipt(id)` | `GET /v2/reaction-operations/{id}` |
+| `members.summaries(filters)` | `GET /v2/members` |
+| `members.status(local_id)` | `GET /v2/members/{local_id}/status` |
+| `members.counters(local_id)` | `GET /v2/members/{local_id}/counters` |
+| `likes.incoming(local_id, network_id)` | `GET /v2/members/{local_id}/likes/{network_id}` |
+| `matches.get(match_id, local_id)` | `GET /v2/matches/{match_id}` |
+| `photos.dispute(id)` | `POST /v2/photo-checks/{id}/dispute` |
+
+Use `likes.page`, `matches.page` and `messages.page` with query parameters to keep the full response, including pagination cursors. Use `members.remove_with_options` for guarded member removal, `likes.withdraw_with_options` and `likes.undo_dislike_with_options` for `include=profile`, `likes.dislike_partial` for per-item results and `photos.browse` for image sizes.
 
 ## API 2.0.0
 

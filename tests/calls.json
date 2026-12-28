@@ -434,5 +434,335 @@
     [
       "tools/list"
     ]
+  ],
+  [
+    "members",
+    "patch",
+    [
+      "id",
+      {
+        "updated_at": "2026-12-28T00:00:00Z",
+        "preferred_genders": [
+          "female",
+          "male"
+        ]
+      }
+    ]
+  ],
+  [
+    "messages",
+    "remove",
+    [
+      "id",
+      "id",
+      "001"
+    ]
+  ],
+  [
+    "moderation",
+    "blocks",
+    [
+      "id"
+    ]
+  ],
+  [
+    "moderation",
+    "unblock",
+    [
+      "id",
+      "id"
+    ]
+  ],
+  [
+    "moderation",
+    "member",
+    [
+      "001"
+    ]
+  ],
+  [
+    "moderation",
+    "member_action",
+    [
+      {
+        "local_id": "001",
+        "note": "appeal",
+        "version": 1,
+        "action": "note",
+        "id": "sample"
+      }
+    ]
+  ],
+  [
+    "moderation",
+    "cases",
+    []
+  ],
+  [
+    "moderation",
+    "evidence",
+    [
+      "id"
+    ]
+  ],
+  [
+    "moderation",
+    "material",
+    [
+      "id",
+      "id"
+    ]
+  ],
+  [
+    "moderation",
+    "context",
+    [
+      "id",
+      "id",
+      "reason"
+    ]
+  ],
+  [
+    "moderation",
+    "act",
+    [
+      {
+        "cases": [
+          {
+            "id": "id",
+            "version": 1
+          }
+        ],
+        "action": "review"
+      }
+    ]
+  ],
+  [
+    "attributes",
+    "definitions",
+    []
+  ],
+  [
+    "attributes",
+    "catalogs",
+    [
+      "a94699f7-d3fb-420c-924a-cda0529a3052"
+    ]
+  ],
+  [
+    "attributes",
+    "get_catalog",
+    []
+  ],
+  [
+    "attributes",
+    "set_catalog",
+    [
+      {
+        "revision": 0,
+        "fields": []
+      }
+    ]
+  ],
+  [
+    "attributes",
+    "get_mappings",
+    []
+  ],
+  [
+    "attributes",
+    "set_mappings",
+    [
+      {
+        "revision": 0,
+        "published": [],
+        "rules": [],
+        "bindings": []
+      }
+    ]
+  ],
+  [
+    "attributes",
+    "preview",
+    [
+      {
+        "local": {
+          "field": "km",
+          "version": 1
+        },
+        "source": {
+          "partner_id": "a94699f7-d3fb-420c-924a-cda0529a3052",
+          "field": "distance",
+          "version": 2
+        },
+        "value": 0
+      }
+    ]
+  ],
+  [
+    "attributes",
+    "get_answers",
+    [
+      "id"
+    ]
+  ],
+  [
+    "attributes",
+    "set_answers",
+    [
+      "id",
+      {
+        "revision": 0,
+        "network_id": "a94699f7-d3fb-420c-924a-cda0529a3052",
+        "answers": [
+          {
+            "field": "smoking",
+            "version": 1,
+            "uses": [
+              "display"
+            ],
+            "value": false
+          }
+        ]
+      }
+    ]
+  ],
+  [
+    "attributes",
+    "feed",
+    [
+      "id",
+      {
+        "locale": "en",
+        "include_view_only": true,
+        "conditions": [
+          {
+            "field": "smoking",
+            "version": 1,
+            "unknown": "exclude",
+            "equals": false
+          }
+        ]
+      },
+      "page-1"
+    ]
+  ],
+  [
+    "audience",
+    "get_partner",
+    []
+  ],
+  [
+    "audience",
+    "set_partner",
+    [
+      {
+        "revision": 0,
+        "confirm": true,
+        "rules": []
+      }
+    ]
+  ],
+  [
+    "audience",
+    "get_member",
+    [
+      "id"
+    ]
+  ],
+  [
+    "audience",
+    "set_member",
+    [
+      "id",
+      {
+        "revision": 0,
+        "confirm": true,
+        "rules": [],
+        "network_id": "a94699f7-d3fb-420c-924a-cda0529a3052"
+      }
+    ]
+  ],
+  [
+    "exchange",
+    "get",
+    []
+  ],
+  [
+    "exchange",
+    "set",
+    [
+      {
+        "revision": 0,
+        "mode": "selected",
+        "partner_ids": [],
+        "confirm_close": true
+      }
+    ]
+  ],
+  [
+    "reactions",
+    "submit",
+    [
+      {
+        "operation_id": "77a055d2-56d1-457a-bfca-e9c40075f365",
+        "local_id": "001",
+        "network_id": "a94699f7-d3fb-420c-924a-cda0529a3052",
+        "decision": "pass"
+      }
+    ]
+  ],
+  [
+    "reactions",
+    "receipt",
+    [
+      "id"
+    ]
+  ],
+  [
+    "members",
+    "summaries",
+    [
+      {
+        "network": false
+      }
+    ]
+  ],
+  [
+    "members",
+    "status",
+    [
+      "id"
+    ]
+  ],
+  [
+    "members",
+    "counters",
+    [
+      "id"
+    ]
+  ],
+  [
+    "likes",
+    "incoming",
+    [
+      "id",
+      "id"
+    ]
+  ],
+  [
+    "matches",
+    "get",
+    [
+      "id",
+      "001"
+    ]
+  ],
+  [
+    "photos",
+    "dispute",
+    [
+      "id"
+    ]
   ]
 ]
