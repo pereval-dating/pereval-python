@@ -6,6 +6,7 @@
 - Add member summaries, status and counters, individual incoming likes, match details and photo review requests.
 - Support optional gender preferences, feature discovery, page queries, guarded removal, partial passes, image sizes and profile details on undo.
 - Add a sandbox example and regression tests for request paths, explicit false values and stale revisions. Existing v2 calls remain available.
+- Preserve guarded deletion headers and structured error fields for explicit member recovery.
 
 ## 2.0.0
 

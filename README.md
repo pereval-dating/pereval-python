@@ -125,6 +125,12 @@ Both Client and AsyncClient expose the methods below. Await each call on AsyncCl
 
 Use `likes.page`, `matches.page` and `messages.page` with query parameters to keep the full response, including pagination cursors. Use `members.remove_with_options` for guarded member removal, `likes.withdraw_with_options` and `likes.undo_dislike_with_options` for `include=profile`, `likes.dislike_partial` for per-item results and `photos.browse` for image sizes.
 
+### Guarded deletion and return
+
+Use `members.remove_with_options` with `reason`, `network_id` and `requested_at`. Keep those values stable across retries. The SDK maps the HTTP 204 headers to `ignored: true` if a guard failed, or `deletion_id` if deletion succeeded. Custom transports must preserve response headers. Save the deletion ID. It can also be available on a `member_deleted` error as `ApiError.deletion_id`.
+
+Only send `recreate: true` with that ID after the member has explicitly chosen to register again. A successful upsert with `resume_required: true` still leaves the profile hidden. Check each batch item separately. Use the returned `photo_paths` only for the authorized viewer.
+
 ## API 2.0.0
 
 Check the platform’s integration settings with `client.integration.get()` and the viewer’s

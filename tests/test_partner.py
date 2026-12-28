@@ -98,3 +98,53 @@ class PartnerTests(unittest.IsolatedAsyncioTestCase):
                     c.close()
                 else:
                     await c.aclose()
+
+    async def test_deletion_headers_and_errors(self):
+        def handle(r):
+            if r.method == "PUT":
+                return httpx.Response(
+                    409,
+                    json={
+                        "error": "member_deleted",
+                        "deletion_id": "del",
+                        "field": "birth_date",
+                        "reason": "required",
+                        "subject": "sender",
+                    },
+                )
+            if "network_id" in r.url.params:
+                return httpx.Response(204, headers={"X-Deletion-Ignored": "true"})
+            return httpx.Response(204, headers={"X-Deletion-ID": "del"})
+
+        for cls in (Client, AsyncClient):
+            c = cls("demo", transport=httpx.MockTransport(handle))
+
+            async def call(method, *args):
+                result = method(*args)
+                return await result if cls is AsyncClient else result
+
+            try:
+                self.assertEqual(
+                    await call(
+                        c.members.remove_with_options,
+                        "001",
+                        {"reason": "account_deleted", "network_id": "n"},
+                    ),
+                    {"ignored": True},
+                )
+                self.assertEqual(
+                    await call(c.members.remove, "001", "account_deleted"),
+                    {"deletion_id": "del"},
+                )
+                with self.assertRaises(ApiError) as err:
+                    await call(c.members.upsert, "001", {})
+                e = err.exception
+                self.assertEqual(
+                    (e.deletion_id, e.reason, e.field, e.subject),
+                    ("del", "required", "birth_date", "sender"),
+                )
+            finally:
+                if cls is Client:
+                    c.close()
+                else:
+                    await c.aclose()
