@@ -21,9 +21,25 @@ class MediaResponse:
 
 
 class ApiError(Exception):
-    def __init__(self, status: int, code: str, detail: str):
+    def __init__(
+        self,
+        status: int,
+        code: str,
+        detail: str,
+        *,
+        field: str | None = None,
+        reason: str | None = None,
+        subject: str | None = None,
+        deletion_id: str | None = None,
+    ):
         super().__init__(f"Pereval HTTP {status}")
         self.status, self.code, self.detail = status, code, detail
+        self.field, self.reason, self.subject, self.deletion_id = (
+            field,
+            reason,
+            subject,
+            deletion_id,
+        )
 
 
 class RpcError(Exception):
@@ -149,7 +165,15 @@ def decode(
         if not isinstance(error, dict):
             error = {}
         raise ApiError(
-            res.status_code, str(error.get("error", "")), str(error.get("message", ""))
+            res.status_code,
+            str(error.get("error", "")),
+            str(error.get("message", "")),
+            **{
+                name: value
+                for name, value in error.items()
+                if name in {"field", "reason", "subject", "deletion_id"}
+                and isinstance(value, str)
+            },
         )
     if media:
         mime = res.headers.get("content-type", "").split(";", 1)[0].strip().lower()
@@ -177,6 +201,11 @@ def decode(
             raise ValueError("Invalid photo")
         return Photo(data, mime)
     if res.status_code == 204 and path != "/mcp":
+        if method == "DELETE" and re.fullmatch("/v2/members/[^/]+", path):
+            if res.headers.get("x-deletion-ignored") == "true":
+                return {"ignored": True}
+            if deletion_id := res.headers.get("x-deletion-id"):
+                return {"deletion_id": deletion_id}
         return {}
     value = json.loads(data.decode())
     if not isinstance(value, dict):

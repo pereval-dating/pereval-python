@@ -30,6 +30,10 @@ ProfileSuperLike = TypedDict(
 Profile = TypedDict(
     "Profile",
     {
+        "photo_paths": NotRequired[list[str]],
+        "avatar_path": NotRequired[str],
+        "verified_photo_indexes": NotRequired[list[int]],
+        "liked_you": NotRequired[bool],
         "network_id": str,
         "partner": ProfilePartner,
         "display_name": str,
@@ -55,6 +59,9 @@ Profile = TypedDict(
 Message = TypedDict(
     "Message",
     {
+        "message_id": NotRequired[str],
+        "match_id": NotRequired[str],
+        "outgoing": NotRequired[bool],
         "reply_to": NotRequired[str],
         "has_photo": NotRequired[bool],
         "voice_duration_ms": NotRequired[int],
@@ -110,7 +117,14 @@ PhotoCheck = TypedDict(
 )
 
 EventEnvelope = TypedDict(
-    "EventEnvelope", {"id": str, "type": str, "created_at": str, "data": dict[str, Any]}
+    "EventEnvelope",
+    {
+        "id": str,
+        "local_id": NotRequired[str],
+        "type": str,
+        "created_at": str,
+        "data": dict[str, Any],
+    },
 )
 
 MemberInputConsent = TypedDict(
@@ -204,6 +218,7 @@ LanguageList = TypedDict("LanguageList", {"translated": list[str]})
 MemberResult = TypedDict(
     "MemberResult",
     {
+        "resume_required": NotRequired[bool],
         "ignored": NotRequired[bool],
         "network_id": str,
         "photo_verified": NotRequired[bool],
@@ -214,7 +229,18 @@ MemberResult = TypedDict(
 BatchMemberError = TypedDict(
     "BatchMemberError",
     {
-        "code": NotRequired[Literal["invalid", "location_change_limited"]],
+        "field": NotRequired[str],
+        "reason": NotRequired[str],
+        "deletion_id": NotRequired[str],
+        "code": NotRequired[
+            Literal[
+                "invalid",
+                "location_change_limited",
+                "member_deleted",
+                "stale_registration",
+                "platform_paused",
+            ]
+        ],
         "message": NotRequired[str],
     },
 )
@@ -222,6 +248,8 @@ BatchMemberError = TypedDict(
 BatchMemberResult = TypedDict(
     "BatchMemberResult",
     {
+        "resume_required": NotRequired[bool],
+        "ignored": NotRequired[bool],
         "local_id": NotRequired[str],
         "external_id": str,
         "network_id": NotRequired[str],
@@ -248,13 +276,24 @@ FeedPage = TypedDict(
 
 LikeResult = TypedDict("LikeResult", {"matched": bool, "match_id": NotRequired[str]})
 
-IncomingLike = TypedDict("IncomingLike", {"from": Profile, "liked_at": str})
+IncomingLike = TypedDict(
+    "IncomingLike", {"from": Profile, "liked_at": str, "super": NotRequired[bool]}
+)
 
-LikePage = TypedDict("LikePage", {"items": list[IncomingLike]})
+LikePage = TypedDict(
+    "LikePage",
+    {
+        "items": list[IncomingLike],
+        "next_cursor": NotRequired[str],
+        "total": NotRequired[int],
+    },
+)
 
 Match = TypedDict(
     "Match",
     {
+        "unread_count": NotRequired[int],
+        "last_message": NotRequired[Message | None],
         "match_id": str,
         "created_at": str,
         "with": Profile,
@@ -265,13 +304,30 @@ Match = TypedDict(
     },
 )
 
-MatchPage = TypedDict("MatchPage", {"items": list[Match]})
+MatchPage = TypedDict(
+    "MatchPage", {"items": list[Match], "next_cursor": NotRequired[str]}
+)
 
-MessagePage = TypedDict("MessagePage", {"items": list[Message]})
+MessagePage = TypedDict(
+    "MessagePage",
+    {
+        "items": list[Message],
+        "next_cursor": NotRequired[str],
+        "match": NotRequired[Match | None],
+        "capabilities": NotRequired["MatchCapabilities"],
+    },
+)
 
 PolledEvent = TypedDict(
     "PolledEvent",
-    {"seq": int, "id": str, "type": str, "created_at": str, "data": dict[str, Any]},
+    {
+        "seq": int,
+        "local_id": NotRequired[str],
+        "id": str,
+        "type": str,
+        "created_at": str,
+        "data": dict[str, Any],
+    },
 )
 
 EventPage = TypedDict("EventPage", {"items": list[PolledEvent], "next_after": int})
