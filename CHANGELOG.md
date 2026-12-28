@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.3.0 (unreleased)
+
+- Cover all 88 HTTP operations in API 2.3.0. Add catalogs, answers, mappings, attribute search, partner and member audience rules, exchange settings and reaction receipts.
+- Add member summaries, status and counters, individual incoming likes, match details and photo review requests.
+- Support optional gender preferences, feature discovery, page queries, guarded removal, partial passes, image sizes and profile details on undo.
+- Add a sandbox example and regression tests for request paths, explicit false values and stale revisions. Existing v2 calls remain available.
+
 ## 2.0.0
 
 - Use Partner API 2.0.0 and the `/v2/` REST namespace.

@@ -65,9 +65,201 @@ class Languages:
         return cast(models.LanguageList, self._request("GET", "/v2/languages"))
 
 
+class Attributes:
+    def __init__(self, request: Request) -> None:
+        self._request = request
+
+    def definitions(self) -> models.AttributeDefinitions:
+        """List voluntary versioned definitions for manual bindings."""
+        return cast(
+            models.AttributeDefinitions,
+            self._request("GET", "/v2/integration/attribute-definitions"),
+        )
+
+    def catalogs(self, partner_id: str | None = None) -> models.MappingCatalogs:
+        """List partners with published fields or fetch a selected catalog."""
+        return cast(
+            models.MappingCatalogs,
+            self._request(
+                "GET",
+                "/v2/integration/attribute-catalogs",
+                query={"partner_id": partner_id},
+            ),
+        )
+
+    def get_catalog(self) -> models.AttributeCatalog:
+        """Read the authenticated platform's profile fields."""
+        return cast(
+            models.AttributeCatalog, self._request("GET", "/v2/integration/attributes")
+        )
+
+    def set_catalog(self, input: models.AttributeCatalog) -> models.AttributeCatalog:
+        """Replace the authenticated platform's profile fields."""
+        return cast(
+            models.AttributeCatalog,
+            self._request("PUT", "/v2/integration/attributes", body=input),
+        )
+
+    def get_mappings(self) -> models.MappingSettings:
+        """Read your mapping settings and warnings."""
+        return cast(
+            models.MappingSettings,
+            self._request("GET", "/v2/integration/attribute-mappings"),
+        )
+
+    def set_mappings(self, input: models.MappingConfig) -> models.MappingSettings:
+        """Replace published fields, common bindings and private rules."""
+        return cast(
+            models.MappingSettings,
+            self._request("PUT", "/v2/integration/attribute-mappings", body=input),
+        )
+
+    def preview(self, input: models.MappingPreview) -> models.MappingResult:
+        """Test one condition against an invented answer."""
+        return cast(
+            models.MappingResult,
+            self._request(
+                "POST", "/v2/integration/attribute-mappings/preview", body=input
+            ),
+        )
+
+    def get_answers(self, local_id: str | int) -> models.AttributeAnswers:
+        """Read your own member's approved display answers and revision."""
+        return cast(
+            models.AttributeAnswers,
+            self._request("GET", f"/v2/members/{_segment(str(local_id))}/attributes"),
+        )
+
+    def set_answers(
+        self, local_id: str | int, input: models.AttributeAnswers
+    ) -> models.AttributeAnswers:
+        """Replace only your own member's optional answers."""
+        return cast(
+            models.AttributeAnswers,
+            self._request(
+                "PUT", f"/v2/members/{_segment(str(local_id))}/attributes", body=input
+            ),
+        )
+
+    def feed(
+        self,
+        local_id: str | int,
+        input: models.AttributeFeedRequest,
+        request_ref: str | None = None,
+    ) -> models.AttributeFeedPage:
+        """Request a feed with localized profile fields and optional search conditions."""
+        return cast(
+            models.AttributeFeedPage,
+            self._request(
+                "POST",
+                f"/v2/members/{_segment(str(local_id))}/attribute-feed",
+                body=input,
+                headers={"X-Feed-Request-Ref": request_ref},
+            ),
+        )
+
+
+class Audience:
+    def __init__(self, request: Request) -> None:
+        self._request = request
+
+    def get_partner(self) -> models.Audience:
+        """Read your platform's mandatory audience rules."""
+        return cast(models.Audience, self._request("GET", "/v2/integration/audience"))
+
+    def set_partner(self, input: models.AudienceWrite) -> models.Audience:
+        """Replace your platform's mandatory audience rules."""
+        return cast(
+            models.Audience,
+            self._request("PUT", "/v2/integration/audience", body=input),
+        )
+
+    def get_member(self, local_id: str | int) -> models.Audience:
+        """Read one of your members' additional audience rules."""
+        return cast(
+            models.Audience,
+            self._request("GET", f"/v2/members/{_segment(str(local_id))}/audience"),
+        )
+
+    def set_member(
+        self, local_id: str | int, input: models.AudienceWrite
+    ) -> models.Audience:
+        """Replace one member's additional audience rules."""
+        return cast(
+            models.Audience,
+            self._request(
+                "PUT", f"/v2/members/{_segment(str(local_id))}/audience", body=input
+            ),
+        )
+
+
+class Exchange:
+    def __init__(self, request: Request) -> None:
+        self._request = request
+
+    def get(self) -> models.ExchangeSettings:
+        """Read your platform's exchange settings."""
+        return cast(
+            models.ExchangeSettings, self._request("GET", "/v2/integration/exchange")
+        )
+
+    def set(self, input: models.ExchangeWrite) -> models.ExchangeSettings:
+        """Replace the list of platforms allowed to exchange profiles with yours."""
+        return cast(
+            models.ExchangeSettings,
+            self._request("PUT", "/v2/integration/exchange", body=input),
+        )
+
+
+class Reactions:
+    def __init__(self, request: Request) -> None:
+        self._request = request
+
+    def submit(self, input: models.ReactionOperation) -> models.ReactionReceipt:
+        """Record a single like or pass with a durable receipt."""
+        return cast(
+            models.ReactionReceipt,
+            self._request("POST", "/v2/reaction-operations", body=input),
+        )
+
+    def receipt(self, id: str) -> models.ReactionReceipt:
+        """Look up a committed reaction without submitting it again."""
+        return cast(
+            models.ReactionReceipt,
+            self._request("GET", f"/v2/reaction-operations/{_segment(str(id))}"),
+        )
+
+
 class Members:
     def __init__(self, request: Request) -> None:
         self._request = request
+
+    def remove_with_options(self, local_id: str, filters: Query) -> dict[str, Any]:
+        """Supports network_id, requested_at and reason."""
+        return cast(
+            dict[str, Any],
+            self._request("DELETE", f"/v2/members/{_segment(local_id)}", query=filters),
+        )
+
+    def summaries(self, filters: Query | None = None) -> models.MemberSummaries:
+        """Reconcile your own profiles in this environment."""
+        return cast(
+            models.MemberSummaries, self._request("GET", "/v2/members", query=filters)
+        )
+
+    def status(self, local_id: str | int) -> models.MemberStatus:
+        """Check the current moderation decision for your own member."""
+        return cast(
+            models.MemberStatus,
+            self._request("GET", f"/v2/members/{_segment(str(local_id))}/status"),
+        )
+
+    def counters(self, local_id: str | int) -> models.MemberCounters:
+        """Counts for the home screen without downloading profiles or conversations."""
+        return cast(
+            models.MemberCounters,
+            self._request("GET", f"/v2/members/{_segment(str(local_id))}/counters"),
+        )
 
     def patch(self, local_id: str | int, changes: Payload) -> dict[str, Any]:
         return cast(
@@ -147,6 +339,64 @@ class Feed:
 class Likes:
     def __init__(self, request: Request) -> None:
         self._request = request
+
+    def dislike_partial(self, items: list[Payload]) -> dict[str, Any]:
+        """Request per-item results for a batch of passes."""
+        return cast(
+            dict[str, Any],
+            self._request(
+                "POST", "/v2/dislikes", query={"partial": True}, body={"items": items}
+            ),
+        )
+
+    def undo_dislike_with_options(
+        self, network_id: str, filters: Query, action_ref: str | None = None
+    ) -> dict[str, Any]:
+        """Supports local_id and include=profile."""
+        return cast(
+            dict[str, Any],
+            self._request(
+                "DELETE",
+                f"/v2/dislikes/{_segment(network_id)}",
+                query=filters,
+                headers={"X-Action-Ref": action_ref},
+            ),
+        )
+
+    def withdraw_with_options(
+        self, network_id: str, filters: Query, action_ref: str | None = None
+    ) -> dict[str, Any]:
+        """Supports local_id and include=profile."""
+        return cast(
+            dict[str, Any],
+            self._request(
+                "DELETE",
+                f"/v2/likes/{_segment(network_id)}",
+                query=filters,
+                headers={"X-Action-Ref": action_ref},
+            ),
+        )
+
+    def page(self, local_id: str, filters: Query) -> dict[str, Any]:
+        """Supports direction, count_only, limit and cursor."""
+        return cast(
+            dict[str, Any],
+            self._request(
+                "GET", f"/v2/members/{_segment(local_id)}/likes", query=filters
+            ),
+        )
+
+    def incoming(
+        self, local_id: str | int, network_id: str
+    ) -> models.IncomingLikeResult:
+        """Open a like notification or find the resulting match."""
+        return cast(
+            models.IncomingLikeResult,
+            self._request(
+                "GET",
+                f"/v2/members/{_segment(str(local_id))}/likes/{_segment(str(network_id))}",
+            ),
+        )
 
     def create(self, like: Payload, action_ref: str | None = None) -> models.LikeResult:
         return cast(
@@ -255,6 +505,26 @@ class Matches:
 
     def __init__(self, request: Request) -> None:
         self._request = request
+
+    def page(self, local_id: str, filters: Query) -> dict[str, Any]:
+        """Supports include=last_message, limit and cursor."""
+        return cast(
+            dict[str, Any],
+            self._request(
+                "GET", f"/v2/members/{_segment(local_id)}/matches", query=filters
+            ),
+        )
+
+    def get(self, match_id: str, local_id: str | int) -> models.MatchDetails:
+        """Get one open match for a participant."""
+        return cast(
+            models.MatchDetails,
+            self._request(
+                "GET",
+                f"/v2/matches/{_segment(str(match_id))}",
+                query={"local_id": local_id},
+            ),
+        )
 
     def list(self, id: str) -> models.MatchPage:
         return cast(
@@ -370,6 +640,15 @@ class Messages:
 
     def __init__(self, request: Request) -> None:
         self._request = request
+
+    def page(self, match_id: str, filters: Query) -> dict[str, Any]:
+        """Supports local_id, include, before, after and limit."""
+        return cast(
+            dict[str, Any],
+            self._request(
+                "GET", f"/v2/matches/{_segment(match_id)}/messages", query=filters
+            ),
+        )
 
     def remove(
         self, match_id: str, message_id: str, local_id: str | int
@@ -545,6 +824,13 @@ class Photos:
     def __init__(self, request: Request) -> None:
         self._request = request
 
+    def dispute(self, id: str) -> models.PhotoCheck:
+        """Request manual review at the user’s request."""
+        return cast(
+            models.PhotoCheck,
+            self._request("POST", f"/v2/photo-checks/{_segment(str(id))}/dispute"),
+        )
+
     def create_check(
         self, ref: str, lang: str, return_url: str, photos: Sequence[Payload]
     ) -> models.PhotoCheck:
@@ -567,12 +853,15 @@ class Photos:
             models.PhotoCheck, self._request("GET", f"/v2/photo-checks/{_segment(id)}")
         )
 
-    def browse(self, viewer: str, peer: str, key: str) -> Photo:
+    def browse(
+        self, viewer: str, peer: str, key: str, size: str | None = None
+    ) -> Photo:
         return cast(
             Photo,
             self._request(
                 "GET",
                 f"/v2/members/{_segment(viewer)}/photos/{_segment(peer)}/{_segment(key)}",
+                query={"size": size},
             ),
         )
 
@@ -716,6 +1005,10 @@ class Client:
         self.health = Health(self._request)
         self.capabilities = Capabilities(self._request)
         self.languages = Languages(self._request)
+        self.attributes = Attributes(self._request)
+        self.audience = Audience(self._request)
+        self.exchange = Exchange(self._request)
+        self.reactions = Reactions(self._request)
         self.members = Members(self._request)
         self.feed = Feed(self._request)
         self.likes = Likes(self._request)

@@ -1,4 +1,4 @@
-"""Wire types for the Pereval partner API, protocol 1.4."""
+"""Wire types for the Pereval partner API, OpenAPI 2.3.0."""
 
 from typing import Any, Literal, TypedDict
 
@@ -80,6 +80,7 @@ CheckedPhoto = TypedDict(
     {
         "id": str,
         "url": str,
+        "comparisons_remaining": NotRequired[int],
         "verdict": NotRequired[Literal["match", "no_match", "unsure", "no_face"]],
     },
 )
@@ -153,6 +154,9 @@ MemberInput = TypedDict(
         "birth_year": NotRequired[int],
         "birth_date": NotRequired[str],
         "updated_at": NotRequired[str],
+        "preferred_genders": NotRequired[list[Literal["male", "female"]]],
+        "recreate": NotRequired[bool],
+        "deletion_id": NotRequired[str],
         "share_read_receipts": NotRequired[bool],
         "gender": Literal["male", "female"],
         "age_min": NotRequired[int],
@@ -178,6 +182,12 @@ Capabilities = TypedDict(
         "chat_voice": NotRequired[bool],
         "chat_video_notes": NotRequired[bool],
         "protocol_version": str,
+        "gender_preferences": NotRequired[bool],
+        "partner_exchange": NotRequired[bool],
+        "profile_attributes": NotRequired[bool],
+        "attribute_mappings": NotRequired[bool],
+        "attribute_search": NotRequired[bool],
+        "attribute_audience": NotRequired[bool],
         "mode": Literal["sandbox", "live"],
         "commerce_enabled": bool,
         "commerce_live_zero_only": bool,
@@ -194,6 +204,7 @@ LanguageList = TypedDict("LanguageList", {"translated": list[str]})
 MemberResult = TypedDict(
     "MemberResult",
     {
+        "ignored": NotRequired[bool],
         "network_id": str,
         "photo_verified": NotRequired[bool],
         "verification": NotRequired[VerificationStatus],
@@ -226,7 +237,13 @@ ActivityResult = TypedDict("ActivityResult", {"updated": NotRequired[int]})
 
 FeedPage = TypedDict(
     "FeedPage",
-    {"items": list[Profile], "remaining_today": int, "next_cursor": NotRequired[str]},
+    {
+        "items": list[Profile],
+        "remaining_today": int,
+        "next_cursor": NotRequired[str],
+        "refresh_cursor": NotRequired[str],
+        "restarted": NotRequired[bool],
+    },
 )
 
 LikeResult = TypedDict("LikeResult", {"matched": bool, "match_id": NotRequired[str]})
@@ -308,5 +325,486 @@ VideoNoteInput = TypedDict(
         "client_message_id": str,
         "video": str,
         "reply_to": NotRequired[str],
+    },
+)
+
+AttributeValue = str | list[str] | int | float | bool
+AttributeLabel = dict[str, str]
+AttributeUses = list[Literal["display", "search", "audience"]]
+
+ReactionOperation = TypedDict(
+    "ReactionOperation",
+    {
+        "operation_id": str,
+        "local_id": str,
+        "network_id": str,
+        "decision": Literal["like", "pass"],
+    },
+)
+
+ExchangeWrite = TypedDict(
+    "ExchangeWrite",
+    {
+        "revision": int,
+        "mode": Literal["all", "selected"],
+        "partner_ids": list[str],
+        "confirm_close": NotRequired[bool],
+    },
+)
+
+PhotoCounts = TypedDict(
+    "PhotoCounts",
+    {
+        "approved": int,
+        "pending": int,
+        "rejected": int,
+    },
+)
+
+UnavailableMedium = TypedDict(
+    "UnavailableMedium",
+    {
+        "type": Literal["photo", "video", "poster"],
+        "position": int,
+    },
+)
+
+ExcludedMaterial = TypedDict(
+    "ExcludedMaterial",
+    {
+        "type": Literal["bio", "photo", "video", "poster"],
+        "position": NotRequired[int],
+        "reason": str,
+    },
+)
+
+RejectedMedium = TypedDict(
+    "RejectedMedium",
+    {
+        "type": Literal["photo", "video", "poster"],
+        "position": int,
+        "url": str,
+        "reason": str,
+    },
+)
+
+MemberStatus = TypedDict(
+    "MemberStatus",
+    {
+        "network_id": str,
+        "network": bool,
+        "moderation": Literal["pending", "ok", "rejected"],
+        "reason": NotRequired[str],
+        "rechecking": NotRequired[bool],
+        "visible": bool,
+        "reasons": list[str],
+        "photos": PhotoCounts,
+        "unavailable_media": NotRequired[list[UnavailableMedium]],
+        "retry_at": NotRequired[str],
+        "excluded_materials": NotRequired[list[ExcludedMaterial]],
+        "rejected_media": list[RejectedMedium],
+    },
+)
+
+MemberCounters = TypedDict(
+    "MemberCounters",
+    {
+        "incoming_likes": int,
+        "unread_messages": NotRequired[int],
+        "unread_chats": NotRequired[int],
+    },
+)
+
+MemberSummary = TypedDict(
+    "MemberSummary",
+    {
+        "local_id": str,
+        "network_id": NotRequired[str],
+        "updated_at": NotRequired[str],
+        "network": NotRequired[bool],
+        "visible": NotRequired[bool],
+        "deleted": NotRequired[Literal[True]],
+        "deleted_at": NotRequired[str],
+    },
+)
+
+MemberSummaries = TypedDict(
+    "MemberSummaries",
+    {
+        "next_cursor": NotRequired[str],
+        "sync_at": NotRequired[str],
+        "items": list[MemberSummary],
+    },
+)
+
+DisplayAttribute = TypedDict(
+    "DisplayAttribute",
+    {
+        "field": str,
+        "version": int,
+        "type": str,
+        "locale": str,
+        "label": str,
+        "display": list[str],
+    },
+)
+
+
+class AttributeProfile(Profile):
+    can_like: NotRequired[bool]
+    attributes: list[DisplayAttribute]
+
+
+AttributeFeedPage = TypedDict(
+    "AttributeFeedPage",
+    {
+        "items": list[AttributeProfile],
+        "remaining_today": int,
+        "next_cursor": NotRequired[str],
+        "refresh_cursor": NotRequired[str],
+        "restarted": NotRequired[bool],
+    },
+)
+
+ReactionReceipt = TypedDict(
+    "ReactionReceipt",
+    {
+        "operation_id": str,
+        "request_hash": str,
+        "decision": Literal["like", "pass"],
+        "outcome": Literal["confirmed", "rejected"],
+        "matched": bool,
+        "match_id": NotRequired[str],
+    },
+)
+
+ExchangeSettings = TypedDict(
+    "ExchangeSettings",
+    {
+        "partner_id": str,
+        "revision": int,
+        "mode": Literal["all", "selected"],
+        "partner_ids": list[str],
+    },
+)
+
+AttributeDefinition = TypedDict(
+    "AttributeDefinition",
+    {
+        "key": str,
+        "type": Literal["boolean", "number"],
+        "label": AttributeLabel,
+        "unit": NotRequired[str],
+    },
+)
+
+AttributeDefinitions = TypedDict(
+    "AttributeDefinitions",
+    {
+        "definitions": list[AttributeDefinition],
+    },
+)
+
+MappingRef = TypedDict(
+    "MappingRef",
+    {
+        "field": str,
+        "version": int,
+    },
+)
+
+MappingLocal = TypedDict(
+    "MappingLocal",
+    {
+        "field": str,
+        "version": int,
+        "option": NotRequired[str],
+    },
+)
+
+MappingSource = TypedDict(
+    "MappingSource",
+    {
+        "partner_id": str,
+        "field": str,
+        "version": int,
+    },
+)
+
+MappingBinding = TypedDict(
+    "MappingBinding",
+    {
+        "field": str,
+        "version": int,
+        "definition": str,
+        "values": NotRequired[dict[str, Literal["true", "false"]]],
+    },
+)
+
+AttributeOption = TypedDict(
+    "AttributeOption",
+    {
+        "key": str,
+        "label": AttributeLabel,
+    },
+)
+
+CatalogField = TypedDict(
+    "CatalogField",
+    {
+        "key": str,
+        "version": int,
+        "type": Literal["single", "multi", "boolean", "number", "text"],
+        "label": AttributeLabel,
+        "allowed_uses": NotRequired[AttributeUses],
+        "unit": NotRequired[str],
+        "min": NotRequired[float],
+        "max": NotRequired[float],
+        "options": NotRequired[list[AttributeOption]],
+    },
+)
+
+CatalogPartner = TypedDict(
+    "CatalogPartner",
+    {
+        "partner_id": str,
+        "name": str,
+    },
+)
+
+SourceCatalog = TypedDict(
+    "SourceCatalog",
+    {
+        "partner_id": str,
+        "name": str,
+        "fields": list[CatalogField],
+        "bindings": list[MappingBinding],
+    },
+)
+
+MappingCatalogs = TypedDict(
+    "MappingCatalogs",
+    {
+        "partner_id": str,
+        "fields": list[CatalogField],
+        "partners": list[CatalogPartner],
+        "source": NotRequired[SourceCatalog],
+    },
+)
+
+MappingRule = TypedDict(
+    "MappingRule",
+    {
+        "local": MappingLocal,
+        "source": MappingSource,
+        "accept": NotRequired[list[str]],
+        "reject": NotRequired[list[str]],
+        "min": NotRequired[float],
+        "max": NotRequired[float],
+    },
+)
+
+MappingConfig = TypedDict(
+    "MappingConfig",
+    {
+        "revision": int,
+        "published": list[MappingRef],
+        "bindings": list[MappingBinding],
+        "rules": list[MappingRule],
+    },
+)
+
+MappingWarning = TypedDict(
+    "MappingWarning",
+    {
+        "section": Literal["published", "bindings", "rules"],
+        "index": int,
+    },
+)
+
+MappingSettings = TypedDict(
+    "MappingSettings",
+    {
+        "config": MappingConfig,
+        "warnings": list[MappingWarning],
+    },
+)
+
+MappingPreview = TypedDict(
+    "MappingPreview",
+    {
+        "local": MappingLocal,
+        "source": MappingSource,
+        "value": AttributeValue | None,
+        "min": NotRequired[float],
+        "max": NotRequired[float],
+        "draft": NotRequired[MappingConfig],
+    },
+)
+
+MappingResult = TypedDict(
+    "MappingResult",
+    {
+        "result": Literal["match", "no_match", "unknown"],
+        "reason": Literal["direct", "shared", "missing", "unmapped", "units"],
+        "converted_value": NotRequired[float],
+    },
+)
+
+AttributeRange = TypedDict(
+    "AttributeRange",
+    {
+        "min": NotRequired[float],
+        "max": NotRequired[float],
+    },
+)
+
+AttributeCondition = TypedDict(
+    "AttributeCondition",
+    {
+        "field": str,
+        "version": int,
+        "unknown": Literal["exclude", "include"],
+        "any_of": NotRequired[list[str]],
+        "all_of": NotRequired[list[str]],
+        "equals": NotRequired[bool],
+        "range": NotRequired[AttributeRange],
+    },
+)
+
+AudienceRule = TypedDict(
+    "AudienceRule",
+    {
+        "mode": Literal["strict", "invite", "view_only"],
+        "until": Literal["match", "conversation", "continuous"],
+        "verified_photo": NotRequired[Literal[True]],
+        "countries": NotRequired[list[str]],
+        "genders": NotRequired[list[Literal["male", "female"]]],
+        "owner_first": NotRequired[Literal[True]],
+        "condition": NotRequired[AttributeCondition],
+    },
+)
+
+AudienceWrite = TypedDict(
+    "AudienceWrite",
+    {
+        "network_id": NotRequired[str],
+        "revision": int,
+        "confirm": Literal[True],
+        "pause_supported": NotRequired[bool],
+        "mapping_token": NotRequired[str],
+        "rules": list[AudienceRule],
+    },
+)
+
+Audience = TypedDict(
+    "Audience",
+    {
+        "network_id": NotRequired[str],
+        "revision": int,
+        "rules": list[AudienceRule],
+        "pause_supported": bool,
+        "mapping_token": str,
+        "needs_review": bool,
+    },
+)
+
+AttributeField = TypedDict(
+    "AttributeField",
+    {
+        "key": str,
+        "version": int,
+        "type": Literal["single", "multi", "number", "boolean", "text"],
+        "label": AttributeLabel,
+        "allowed_uses": AttributeUses,
+        "unit": NotRequired[str],
+        "min": NotRequired[float],
+        "max": NotRequired[float],
+        "options": NotRequired[list[AttributeOption]],
+    },
+)
+
+AttributeCatalog = TypedDict(
+    "AttributeCatalog",
+    {
+        "revision": int,
+        "fields": list[AttributeField],
+    },
+)
+
+AttributeAnswer = TypedDict(
+    "AttributeAnswer",
+    {
+        "field": str,
+        "version": int,
+        "uses": AttributeUses,
+        "value": AttributeValue,
+    },
+)
+
+AttributeAnswers = TypedDict(
+    "AttributeAnswers",
+    {
+        "network_id": str,
+        "revision": int,
+        "answers": list[AttributeAnswer],
+    },
+)
+
+AttributeFeedRequest = TypedDict(
+    "AttributeFeedRequest",
+    {
+        "locale": NotRequired[str],
+        "cursor": NotRequired[str],
+        "limit": NotRequired[int],
+        "scope": NotRequired[Literal["nearby", "world"]],
+        "radius_km": NotRequired[int],
+        "lat": NotRequired[float],
+        "lon": NotRequired[float],
+        "city": NotRequired[str],
+        "country": NotRequired[str],
+        "age_min": NotRequired[int],
+        "age_max": NotRequired[int],
+        "gender": NotRequired[Literal["male", "female"]],
+        "language": NotRequired[str],
+        "verified_only": NotRequired[bool],
+        "background": NotRequired[bool],
+        "include_view_only": NotRequired[bool],
+        "conditions": NotRequired[list[AttributeCondition]],
+    },
+)
+
+MatchDetails = TypedDict(
+    "MatchDetails",
+    {
+        "match_id": str,
+        "created_at": str,
+        "with": Profile,
+        "frozen": bool,
+        "freeze_reason": NotRequired[
+            Literal["account_deleting", "suspended", "partner_suspended"]
+        ],
+        "unread_count": NotRequired[int],
+        "last_message": NotRequired[Message | None],
+    },
+)
+
+IncomingLikeResult = TypedDict(
+    "IncomingLikeResult",
+    {
+        "from": NotRequired[Profile],
+        "liked_at": NotRequired[str],
+        "super": NotRequired[bool],
+        "match_id": NotRequired[str],
+    },
+)
+
+MemberFilters = TypedDict(
+    "MemberFilters",
+    {
+        "limit": NotRequired[int],
+        "network": NotRequired[bool],
+        "since": NotRequired[str],
+        "cursor": NotRequired[str],
     },
 )
