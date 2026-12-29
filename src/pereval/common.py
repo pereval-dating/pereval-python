@@ -1,7 +1,7 @@
 import hmac
 import json
 import re
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
 from typing import Any
@@ -11,6 +11,57 @@ from .transport import Request, Response
 
 Payload = Mapping[str, Any]
 Query = Mapping[str, str | int | float | bool | None]
+FeedFilters = Mapping[str, str | int | float | bool | None | Sequence[str]]
+_SUPERLIKES = "/v2/commerce/superlikes"
+
+
+def _without_intent(data: Payload) -> dict[str, Any]:
+    if data.get("intent") not in (None, ""):
+        raise ValueError(
+            "Feed intent was removed. Use conditions in attributes.feed (attribute-feed)."
+        )
+    return {k: v for k, v in data.items() if k != "intent"}
+
+
+def _feed_query(filters: FeedFilters | None) -> Query:
+    args = _without_intent(filters or {})
+    countries = args.get("countries")
+    if countries is not None and not isinstance(countries, str):
+        if (
+            not isinstance(countries, (list, tuple))
+            or not countries
+            or any(not isinstance(c, str) or "," in c for c in countries)
+        ):
+            raise ValueError("Expected a non-empty list of country codes")
+        args["countries"] = ",".join(countries)
+    return args
+
+
+def _validate_receipt(value: Payload, resolve: bool) -> None:
+    if (
+        resolve
+        and value.get("status") == "cancelled"
+        and "matched" not in value
+        and "match_id" not in value
+    ):
+        return
+    if (resolve and value.get("status") != "applied") or (
+        not resolve and "status" in value
+    ):
+        raise ValueError("Invalid superlike receipt status")
+    matched = value.get("matched")
+    if not isinstance(matched, bool) or matched != ("match_id" in value):
+        raise ValueError("Invalid superlike receipt")
+    if matched:
+        match = value["match_id"]
+        if (
+            not isinstance(match, str)
+            or not re.fullmatch(
+                r"[a-fA-F0-9]{8}-(?:[a-fA-F0-9]{4}-){3}[a-fA-F0-9]{12}", match
+            )
+            or match == "00000000-0000-0000-0000-000000000000"
+        ):
+            raise ValueError("Invalid superlike match ID")
 
 
 @dataclass(frozen=True)
@@ -127,7 +178,17 @@ class Protocol:
             "/v2/media/video/"
         ):
             fields["Authorization"] = "Bearer " + self._key
-        if path == "/v2/commerce/orders":
+        paid = path in (_SUPERLIKES, _SUPERLIKES + "/resolve")
+        if paid:
+            ref = (headers or {}).get("X-Action-Ref")
+            if (
+                not isinstance(ref, str)
+                or not ref
+                or ref.strip() != ref
+                or len(ref.encode()) > 128
+            ):
+                raise ValueError("Invalid superlike action reference")
+        if paid or path == "/v2/commerce/orders":
             if not self._commerce.strip():
                 raise ValueError("Missing commerce key")
             fields["X-Commerce-Key"] = self._commerce
@@ -175,6 +236,9 @@ def decode(
                 and isinstance(value, str)
             },
         )
+    paid = path in (_SUPERLIKES, _SUPERLIKES + "/resolve")
+    if paid and res.status_code != 200:
+        raise ValueError("Invalid superlike receipt status")
     if media:
         mime = res.headers.get("content-type", "").split(";", 1)[0].strip().lower()
         if mime not in media or (method != "HEAD" and not data):
@@ -220,4 +284,6 @@ def decode(
         ):
             raise ValueError("Invalid RPC response")
         return value["result"]
+    if paid:
+        _validate_receipt(value, path != _SUPERLIKES)
     return value

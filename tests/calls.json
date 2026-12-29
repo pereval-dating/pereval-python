@@ -764,5 +764,43 @@
     [
       "id"
     ]
+  ],
+  [
+    "actions",
+    "get_member",
+    [
+      "id"
+    ]
+  ],
+  [
+    "actions",
+    "set_member",
+    [
+      "id",
+      {
+        "network_id": "a94699f7-d3fb-420c-924a-cda0529a3052",
+        "revision": 0,
+        "actions": {}
+      }
+    ]
+  ],
+  [
+    "commerce",
+    "send_superlike",
+    [
+      {
+        "local_id": "id",
+        "network_id": "a94699f7-d3fb-420c-924a-cda0529a3052",
+        "super": true
+      },
+      "sl-1"
+    ]
+  ],
+  [
+    "commerce",
+    "resolve_superlike",
+    [
+      "sl-1"
+    ]
   ]
 ]

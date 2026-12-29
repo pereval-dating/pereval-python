@@ -11,13 +11,16 @@ from inspect import isawaitable
 
 from . import models
 from .common import (
+    FeedFilters,
     MediaResponse,
     Payload,
     Photo,
     Protocol,
     Query,
     Webhooks,
+    _feed_query,
     _segment,
+    _without_intent,
     decode,
 )
 from .transport import (
@@ -163,8 +166,32 @@ class AsyncAttributes:
             await self._request(
                 "POST",
                 f"/v2/members/{_segment(str(local_id))}/attribute-feed",
-                body=input,
+                body=_without_intent(input),
                 headers={"X-Feed-Request-Ref": request_ref},
+            ),
+        )
+
+
+class AsyncActions:
+    def __init__(self, request: AsyncRequest) -> None:
+        self._request = request
+
+    async def get_member(self, local_id: str | int) -> models.MemberActions:
+        return cast(
+            models.MemberActions,
+            await self._request(
+                "GET", f"/v2/members/{_segment(str(local_id))}/actions"
+            ),
+        )
+
+    async def set_member(
+        self, local_id: str | int, input: models.MemberActions
+    ) -> models.MemberActions:
+        """Replace member overrides using network_id and revision from get_member."""
+        return cast(
+            models.MemberActions,
+            await self._request(
+                "PUT", f"/v2/members/{_segment(str(local_id))}/actions", body=input
             ),
         )
 
@@ -353,14 +380,17 @@ class AsyncFeed:
         self._request = request
 
     async def list(
-        self, id: str, filters: Query | None = None, request_ref: str | None = None
+        self,
+        id: str,
+        filters: FeedFilters | None = None,
+        request_ref: str | None = None,
     ) -> models.FeedPage:
         return cast(
             models.FeedPage,
             await self._request(
                 "GET",
                 f"/v2/members/{_segment(id)}/feed",
-                query=filters,
+                query=_feed_query(filters),
                 headers={"X-Feed-Request-Ref": request_ref},
             ),
         )
@@ -924,6 +954,32 @@ class AsyncPhotos:
 
 
 class AsyncCommerce:
+    async def send_superlike(self, like: Payload, action_ref: str) -> models.LikeResult:
+        """Send a paid superlike. A new decision requires a fresh reference."""
+        if like.get("super") is not True:
+            raise ValueError("Expected super: true")
+        return cast(
+            models.LikeResult,
+            await self._request(
+                "POST",
+                "/v2/commerce/superlikes",
+                body=like,
+                headers={"X-Action-Ref": action_ref},
+            ),
+        )
+
+    async def resolve_superlike(self, action_ref: str) -> models.SuperlikeResolution:
+        """Finalize an uncertain send. Only cancelled authorizes a refund."""
+        return cast(
+            models.SuperlikeResolution,
+            await self._request(
+                "POST",
+                "/v2/commerce/superlikes/resolve",
+                body={},
+                headers={"X-Action-Ref": action_ref},
+            ),
+        )
+
     def __init__(self, request: AsyncRequest) -> None:
         self._request = request
 
@@ -1064,6 +1120,7 @@ class AsyncClient:
         self.capabilities = AsyncCapabilities(self._request)
         self.languages = AsyncLanguages(self._request)
         self.attributes = AsyncAttributes(self._request)
+        self.actions = AsyncActions(self._request)
         self.audience = AsyncAudience(self._request)
         self.exchange = AsyncExchange(self._request)
         self.reactions = AsyncReactions(self._request)

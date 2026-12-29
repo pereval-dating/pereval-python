@@ -28,8 +28,19 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         )
         self.assertEqual(
             r.headers.get("x-commerce-key"),
-            "shop" if path == "/v2/commerce/orders" else None,
+            "shop"
+            if path
+            in (
+                "/v2/commerce/orders",
+                "/v2/commerce/superlikes",
+                "/v2/commerce/superlikes/resolve",
+            )
+            else None,
         )
+        if path == "/v2/commerce/superlikes":
+            return httpx.Response(200, json={"matched": False})
+        if path == "/v2/commerce/superlikes/resolve":
+            return httpx.Response(200, json={"status": "cancelled"})
         if probe:
             return httpx.Response(200, content=b"ok")
         if path.startswith("/v2/media/video/"):
