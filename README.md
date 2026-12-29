@@ -5,16 +5,16 @@
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/pereval-dating/pereval-python/blob/main/LICENSE)
 [API documentation](https://pereval.dating/en/docs/) · [API reference](https://pereval.dating/en/docs/reference/)
 
-Server-side client for the Pereval partner API 2.3.0. Keep partner keys on your server. Use separate credentials, event cursors and storage for sandbox and live.
+Server-side client for the Pereval partner API 2.4.0. Keep partner keys on your server. Use separate credentials, event cursors and storage for sandbox and live.
 
-Version 2.3.0 covers all **88 HTTP operations** in the [API specification](https://pereval.dating/openapi.yaml), including the optional commerce pilot. Check capabilities with your sandbox key before enabling optional features.
+Version 2.4.0 covers all **92 HTTP operations** in the [API specification](https://pereval.dating/openapi.yaml), including the optional commerce pilot. Check capabilities with your sandbox key before enabling optional features.
 
 ## Installation
 
 Use Python 3.10 or newer. Install the package in your virtual environment and import it as `pereval`.
 
 ```sh
-python -m pip install pereval-dating==2.3.0
+python -m pip install pereval-dating==2.4.0
 ```
 
 Set `PEREVAL_API_KEY` to your sandbox key. The [quickstart](examples/quickstart.py) checks the mode without writing data.
@@ -36,7 +36,7 @@ async def feed(member_id: str):
 
 ## API
 
-See [service methods](src/pereval/py_client.py) for arguments and defaults. Groups cover health, capabilities, languages, members, feed, likes, matches, messages, events, moderation, photos, commerce and MCP. JSON fields keep their wire names. Photo downloads return bytes and a content type. Only orders require the additional `commerce_key` option.
+See [service methods](src/pereval/py_client.py) for arguments and defaults. Groups cover health, capabilities, languages, members, feed, likes, matches, messages, events, moderation, photos, commerce and MCP. JSON fields keep their wire names. Photo downloads return bytes and a content type. Orders and both paid superlike methods require the additional `commerce_key` option.
 
 ## Integrating with an existing application
 
@@ -84,7 +84,20 @@ Use two dedicated test partners with a small feed. Set `PARTNER_A` and `PARTNER_
 MIT license.
 
 
-## New in API 2.3.0
+## New in API 2.4.0
+
+See the [example](examples/actions.py) for a country search and per-member reaction settings. Check the capabilities of the partner key on every serving replica before enabling new options. Older servers can ignore new fields.
+
+- With `world_countries`, use `scope=world` and `countries` (for example, DE and FR) on either feed. Start with a new cursor when changing or clearing the search. With `audience_geography`, a rule can check the visitor's `countries`, the owner's `member_countries`, or `same_country` (false requires different known countries). Combine separate rules to restrict both sides.
+- The legacy feed filter `intent` has been removed. A nonempty value fails locally. Use `conditions` on the attribute feed for search. Profile `intents` remain display badges.
+- With `pair_actions`, configure platform defaults via integration updates. Within `likes` and `superlikes`, `enabled` controls receiving and `send_enabled` controls sending. Read `actions.get_member` and replace overrides with `actions.set_member` using the returned network ID and revision. An empty actions object resets overrides. Re-read after a conflict.
+- Check `actions.like.enabled` and `actions.superlike.enabled` independently on fresh profiles. Availability does not imply a sufficient balance. Before attaching a note, inspect `message_visibility`. For guaranteed timing send `require_message_visibility` with `before_match` or `after_match`. On 422 `action_unavailable`, refresh the card. Never silently weaken the requirement or change the reaction.
+
+### Server-side paid superlikes
+
+With `commerce_superlikes` and a spending key, use `commerce.send_superlike` with `super: true` and a durable, unique action reference. Reuse it only for the identical request. Never fall back to ordinary likes. For an uncertain result, stop sending and call `commerce.resolve_superlike` with that reference. This finalizes the operation. An absent send becomes permanently cancelled and late delivery is blocked. Settle the reservation once on `applied`, even when `matched` is false. Release it only on confirmed `cancelled`. If resolution fails or the response is invalid, keep the reservation and retry resolution with the same reference. Never resolve a legacy like.
+
+## API 2.3.0 features
 
 Try the [attribute feed example](examples/attributes.py) with a sandbox API origin in `PEREVAL_ORIGIN`, a test key in `PEREVAL_API_KEY` and an existing local member ID in `PEREVAL_LOCAL_ID`. It prints the catalog revision and number of profiles. Requesting a feed may use the sandbox quota.
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.4.0 — Unreleased
+
+- Cover all 92 HTTP operations in API 2.4.0, including reading and replacing member reaction settings and sending and resolving paid superlikes.
+- Support world searches across selected countries and audience rules for the owner's country and country comparisons.
+- Preserve explicit false settings, expose per-card permissions and allow required note visibility. Validate paid receipts and keep spending credentials off ordinary likes.
+- Reject the removed nonempty feed filter `intent` before sending. Use attribute feed conditions instead. Profile badges (`intents`) are unchanged.
+
 ## 2.3.0 — 2026-12-28
 
 - Cover all 88 HTTP operations in API 2.3.0. Add catalogs, answers, mappings, attribute search, partner and member audience rules, exchange settings and reaction receipts.

@@ -9,13 +9,16 @@ if TYPE_CHECKING:
     import httpx
 from . import models
 from .common import (
+    FeedFilters,
     MediaResponse,
     Payload,
     Photo,
     Protocol,
     Query,
     Webhooks,
+    _feed_query,
     _segment,
+    _without_intent,
     decode,
 )
 from .transport import (
@@ -153,8 +156,30 @@ class Attributes:
             self._request(
                 "POST",
                 f"/v2/members/{_segment(str(local_id))}/attribute-feed",
-                body=input,
+                body=_without_intent(input),
                 headers={"X-Feed-Request-Ref": request_ref},
+            ),
+        )
+
+
+class Actions:
+    def __init__(self, request: Request) -> None:
+        self._request = request
+
+    def get_member(self, local_id: str | int) -> models.MemberActions:
+        return cast(
+            models.MemberActions,
+            self._request("GET", f"/v2/members/{_segment(str(local_id))}/actions"),
+        )
+
+    def set_member(
+        self, local_id: str | int, input: models.MemberActions
+    ) -> models.MemberActions:
+        """Replace member overrides using network_id and revision from get_member."""
+        return cast(
+            models.MemberActions,
+            self._request(
+                "PUT", f"/v2/members/{_segment(str(local_id))}/actions", body=input
             ),
         )
 
@@ -323,14 +348,17 @@ class Feed:
         self._request = request
 
     def list(
-        self, id: str, filters: Query | None = None, request_ref: str | None = None
+        self,
+        id: str,
+        filters: FeedFilters | None = None,
+        request_ref: str | None = None,
     ) -> models.FeedPage:
         return cast(
             models.FeedPage,
             self._request(
                 "GET",
                 f"/v2/members/{_segment(id)}/feed",
-                query=filters,
+                query=_feed_query(filters),
                 headers={"X-Feed-Request-Ref": request_ref},
             ),
         )
@@ -867,6 +895,32 @@ class Photos:
 
 
 class Commerce:
+    def send_superlike(self, like: Payload, action_ref: str) -> models.LikeResult:
+        """Send a paid superlike. A new decision requires a fresh reference."""
+        if like.get("super") is not True:
+            raise ValueError("Expected super: true")
+        return cast(
+            models.LikeResult,
+            self._request(
+                "POST",
+                "/v2/commerce/superlikes",
+                body=like,
+                headers={"X-Action-Ref": action_ref},
+            ),
+        )
+
+    def resolve_superlike(self, action_ref: str) -> models.SuperlikeResolution:
+        """Finalize an uncertain send. Only cancelled authorizes a refund."""
+        return cast(
+            models.SuperlikeResolution,
+            self._request(
+                "POST",
+                "/v2/commerce/superlikes/resolve",
+                body={},
+                headers={"X-Action-Ref": action_ref},
+            ),
+        )
+
     def __init__(self, request: Request) -> None:
         self._request = request
 
@@ -1006,6 +1060,7 @@ class Client:
         self.capabilities = Capabilities(self._request)
         self.languages = Languages(self._request)
         self.attributes = Attributes(self._request)
+        self.actions = Actions(self._request)
         self.audience = Audience(self._request)
         self.exchange = Exchange(self._request)
         self.reactions = Reactions(self._request)

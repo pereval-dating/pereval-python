@@ -1,4 +1,4 @@
-"""Wire types for the Pereval partner API, OpenAPI 2.3.0."""
+"""Wire types for the Pereval partner API, OpenAPI 2.4.0."""
 
 from typing import Any, Literal, TypedDict
 
@@ -27,9 +27,56 @@ ProfileSuperLike = TypedDict(
     },
 )
 
+NoteVisibility = Literal["before_match", "after_match", "unsupported", "unknown"]
+ReactionSetting = TypedDict(
+    "ReactionSetting", {"enabled": NotRequired[bool], "send_enabled": NotRequired[bool]}
+)
+SuperlikeSetting = TypedDict(
+    "SuperlikeSetting",
+    {
+        "enabled": NotRequired[bool],
+        "send_enabled": NotRequired[bool],
+        "message_visibility": NotRequired[NoteVisibility],
+    },
+)
+ActionSettings = TypedDict(
+    "ActionSettings",
+    {
+        "likes": NotRequired[ReactionSetting],
+        "superlikes": NotRequired[SuperlikeSetting],
+    },
+)
+MemberActions = TypedDict(
+    "MemberActions", {"network_id": str, "revision": int, "actions": ActionSettings}
+)
+PairLike = TypedDict("PairLike", {"enabled": bool})
+PairSuperlike = TypedDict(
+    "PairSuperlike", {"enabled": bool, "message_visibility": NoteVisibility}
+)
+PairActions = TypedDict("PairActions", {"like": PairLike, "superlike": PairSuperlike})
+LikeInput = TypedDict(
+    "LikeInput",
+    {
+        "local_id": str | int,
+        "network_id": str,
+        "super": NotRequired[bool],
+        "message": NotRequired[str],
+        "require_message_visibility": NotRequired[
+            Literal["before_match", "after_match"]
+        ],
+    },
+)
+AppliedSuperlike = TypedDict(
+    "AppliedSuperlike",
+    {"status": Literal["applied"], "matched": bool, "match_id": NotRequired[str]},
+)
+CancelledSuperlike = TypedDict("CancelledSuperlike", {"status": Literal["cancelled"]})
+SuperlikeResolution = AppliedSuperlike | CancelledSuperlike
+
 Profile = TypedDict(
     "Profile",
     {
+        "actions": NotRequired[PairActions],
         "photo_paths": NotRequired[list[str]],
         "avatar_path": NotRequired[str],
         "verified_photo_indexes": NotRequired[list[int]],
@@ -192,6 +239,10 @@ MemberInput = TypedDict(
 Capabilities = TypedDict(
     "Capabilities",
     {
+        "world_countries": NotRequired[bool],
+        "audience_geography": NotRequired[bool],
+        "pair_actions": NotRequired[bool],
+        "commerce_superlikes": NotRequired[bool],
         "chat_photos": NotRequired[bool],
         "chat_voice": NotRequired[bool],
         "chat_video_notes": NotRequired[bool],
@@ -335,13 +386,20 @@ EventPage = TypedDict("EventPage", {"items": list[PolledEvent], "next_after": in
 IntegrationUpdate = TypedDict(
     "IntegrationUpdate",
     {
+        "likes": NotRequired[ReactionSetting],
+        "superlikes": NotRequired[SuperlikeSetting],
         "integration_protocol_version": NotRequired[str | None],
         "capabilities": NotRequired[dict[str, bool]],
     },
 )
 Integration = TypedDict(
     "Integration",
-    {"integration_protocol_version": str | None, "capabilities": dict[str, bool]},
+    {
+        "likes": NotRequired[ReactionSetting],
+        "superlikes": NotRequired[SuperlikeSetting],
+        "integration_protocol_version": str | None,
+        "capabilities": dict[str, bool],
+    },
 )
 MatchCapabilities = TypedDict(
     "MatchCapabilities",
@@ -731,6 +789,8 @@ AttributeCondition = TypedDict(
 AudienceRule = TypedDict(
     "AudienceRule",
     {
+        "member_countries": NotRequired[list[str]],
+        "same_country": NotRequired[bool],
         "mode": Literal["strict", "invite", "view_only"],
         "until": Literal["match", "conversation", "continuous"],
         "verified_photo": NotRequired[Literal[True]],
@@ -810,6 +870,7 @@ AttributeAnswers = TypedDict(
 AttributeFeedRequest = TypedDict(
     "AttributeFeedRequest",
     {
+        "countries": NotRequired[list[str]],
         "locale": NotRequired[str],
         "cursor": NotRequired[str],
         "limit": NotRequired[int],
