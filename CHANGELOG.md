@@ -1,5 +1,12 @@
 # Changelog
 
+## 2.5.0 — 2026-12-30
+
+- Cover all 92 HTTP operations in API 2.5.0. Add an optional profile video playback declaration to both feeds, the likes list and a single incoming like.
+- Expose the source of a profile mark alongside zero-based indexes of individual selfie matches. Support explicit confirmation when adding, changing or removing photo proof rules.
+- Read optional cover advice without losing the underlying moderation status when a hint is malformed. Document the four cover reasons for actual rejection events separately.
+- Add a sandbox example for distinguishing owner advice from verification.
+
 ## 2.4.0 — 2026-12-29
 
 - Cover all 92 HTTP operations in API 2.4.0, including reading and replacing member reaction settings and sending and resolving paid superlikes.

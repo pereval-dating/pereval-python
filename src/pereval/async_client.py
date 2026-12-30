@@ -19,6 +19,7 @@ from .common import (
     Query,
     Webhooks,
     _feed_query,
+    _playback_headers,
     _segment,
     _without_intent,
     decode,
@@ -159,6 +160,8 @@ class AsyncAttributes:
         local_id: str | int,
         input: models.AttributeFeedRequest,
         request_ref: str | None = None,
+        *,
+        profile_video_playback: bool | None = None,
     ) -> models.AttributeFeedPage:
         """Request a feed with localized profile fields and optional search conditions."""
         return cast(
@@ -167,7 +170,10 @@ class AsyncAttributes:
                 "POST",
                 f"/v2/members/{_segment(str(local_id))}/attribute-feed",
                 body=_without_intent(input),
-                headers={"X-Feed-Request-Ref": request_ref},
+                headers={
+                    "X-Feed-Request-Ref": request_ref,
+                    **_playback_headers(profile_video_playback),
+                },
             ),
         )
 
@@ -384,6 +390,8 @@ class AsyncFeed:
         id: str,
         filters: FeedFilters | None = None,
         request_ref: str | None = None,
+        *,
+        profile_video_playback: bool | None = None,
     ) -> models.FeedPage:
         return cast(
             models.FeedPage,
@@ -391,7 +399,10 @@ class AsyncFeed:
                 "GET",
                 f"/v2/members/{_segment(id)}/feed",
                 query=_feed_query(filters),
-                headers={"X-Feed-Request-Ref": request_ref},
+                headers={
+                    "X-Feed-Request-Ref": request_ref,
+                    **_playback_headers(profile_video_playback),
+                },
             ),
         )
 
@@ -437,17 +448,30 @@ class AsyncLikes:
             ),
         )
 
-    async def page(self, local_id: str, filters: Query) -> dict[str, Any]:
+    async def page(
+        self,
+        local_id: str,
+        filters: Query,
+        *,
+        profile_video_playback: bool | None = None,
+    ) -> dict[str, Any]:
         """Supports direction, count_only, limit and cursor."""
         return cast(
             dict[str, Any],
             await self._request(
-                "GET", f"/v2/members/{_segment(local_id)}/likes", query=filters
+                "GET",
+                f"/v2/members/{_segment(local_id)}/likes",
+                query=filters,
+                headers=_playback_headers(profile_video_playback),
             ),
         )
 
     async def incoming(
-        self, local_id: str | int, network_id: str
+        self,
+        local_id: str | int,
+        network_id: str,
+        *,
+        profile_video_playback: bool | None = None,
     ) -> models.IncomingLikeResult:
         """Open a like notification or find the resulting match."""
         return cast(
@@ -455,6 +479,7 @@ class AsyncLikes:
             await self._request(
                 "GET",
                 f"/v2/members/{_segment(str(local_id))}/likes/{_segment(str(network_id))}",
+                headers=_playback_headers(profile_video_playback),
             ),
         )
 
@@ -508,11 +533,20 @@ class AsyncLikes:
             await self._request("POST", "/v2/dislikes", body={"items": items}),
         )
 
-    async def list(self, id: str, limit: int | None = None) -> models.LikePage:
+    async def list(
+        self,
+        id: str,
+        limit: int | None = None,
+        *,
+        profile_video_playback: bool | None = None,
+    ) -> models.LikePage:
         return cast(
             models.LikePage,
             await self._request(
-                "GET", f"/v2/members/{_segment(id)}/likes", query={"limit": limit}
+                "GET",
+                f"/v2/members/{_segment(id)}/likes",
+                query={"limit": limit},
+                headers=_playback_headers(profile_video_playback),
             ),
         )
 
