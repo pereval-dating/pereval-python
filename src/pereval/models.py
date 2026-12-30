@@ -1,4 +1,4 @@
-"""Wire types for the Pereval partner API, OpenAPI 2.4.0."""
+"""Wire types for the Pereval partner API, OpenAPI 2.5.0."""
 
 from typing import Any, Literal, TypedDict
 
@@ -97,6 +97,7 @@ Profile = TypedDict(
         "videos": NotRequired[list[Video]],
         "photo_verified": bool,
         "verified_by": NotRequired[Literal["partner"]],
+        "verification_source": NotRequired[Literal["partner", "pereval"]],
         "intents": list[str],
         "height_cm": NotRequired[int],
         "super_like": NotRequired[ProfileSuperLike],
@@ -253,6 +254,7 @@ Capabilities = TypedDict(
         "attribute_mappings": NotRequired[bool],
         "attribute_search": NotRequired[bool],
         "attribute_audience": NotRequired[bool],
+        "photo_proof": NotRequired[bool],
         "mode": Literal["sandbox", "live"],
         "commerce_enabled": bool,
         "commerce_live_zero_only": bool,
@@ -502,6 +504,39 @@ RejectedMedium = TypedDict(
     },
 )
 
+CoverReason = Literal[
+    "cover_no_face", "cover_multiple_faces", "cover_too_small", "cover_invalid"
+]
+
+# Position counts submitted photos from one, excluding video. Check both this
+# position and the URL before showing an optional suggestion to its owner.
+CoverAdvice = TypedDict(
+    "CoverAdvice", {"reason": CoverReason, "position": int, "url": str}
+)
+
+# Polling and signed webhooks use the same member.rejected data shape.
+MemberRejected = TypedDict(
+    "MemberRejected",
+    {
+        "member": str,
+        "reason": CoverReason
+        | Literal[
+            "photo_nudity",
+            "offensive_text",
+            "contact_info",
+            "photo_unavailable",
+            "video_invalid",
+            "video_too_long",
+            "video_unavailable",
+            "video_nudity",
+        ],
+        "materials": NotRequired[list[ExcludedMaterial]],
+        "photo": NotRequired[str],
+        "video": NotRequired[str],
+    },
+)
+
+
 MemberStatus = TypedDict(
     "MemberStatus",
     {
@@ -517,6 +552,7 @@ MemberStatus = TypedDict(
         "retry_at": NotRequired[str],
         "excluded_materials": NotRequired[list[ExcludedMaterial]],
         "rejected_media": list[RejectedMedium],
+        "cover_advice": NotRequired[CoverAdvice],
     },
 )
 
@@ -794,6 +830,7 @@ AudienceRule = TypedDict(
         "mode": Literal["strict", "invite", "view_only"],
         "until": Literal["match", "conversation", "continuous"],
         "verified_photo": NotRequired[Literal[True]],
+        "photo_proof": NotRequired[Literal["pereval", "pereval_cover"]],
         "countries": NotRequired[list[str]],
         "genders": NotRequired[list[Literal["male", "female"]]],
         "owner_first": NotRequired[Literal[True]],
@@ -807,6 +844,7 @@ AudienceWrite = TypedDict(
         "network_id": NotRequired[str],
         "revision": int,
         "confirm": Literal[True],
+        "confirm_photo_proof": NotRequired[bool],
         "pause_supported": NotRequired[bool],
         "mapping_token": NotRequired[str],
         "rules": list[AudienceRule],

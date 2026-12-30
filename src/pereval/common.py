@@ -4,15 +4,25 @@ import re
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Any
+from typing import Any, get_args
 from urllib.parse import quote, urlencode, urlsplit
 
+from .models import CoverReason
 from .transport import Request, Response
 
 Payload = Mapping[str, Any]
 Query = Mapping[str, str | int | float | bool | None]
 FeedFilters = Mapping[str, str | int | float | bool | None | Sequence[str]]
 _SUPERLIKES = "/v2/commerce/superlikes"
+
+
+def _playback_headers(enabled: bool | None) -> dict[str, str]:
+    """Describe support for playing profile videos. None means unknown."""
+    if enabled is None:
+        return {}
+    if not isinstance(enabled, bool):
+        raise TypeError("profile_video_playback must be a bool or None")
+    return {"X-Profile-Video-Playback": "true" if enabled else "false"}
 
 
 def _without_intent(data: Payload) -> dict[str, Any]:
@@ -274,6 +284,18 @@ def decode(
     value = json.loads(data.decode())
     if not isinstance(value, dict):
         raise ValueError("Expected a JSON object")
+    if method == "GET" and re.fullmatch("/v2/members/[^/]+/status", path):
+        # A malformed optional suggestion must not hide a moderation decision.
+        hint = value.get("cover_advice")
+        if not (
+            isinstance(hint, dict)
+            and hint.get("reason") in get_args(CoverReason)
+            and type(hint.get("position")) is int
+            and hint["position"] > 0
+            and isinstance(hint.get("url"), str)
+            and hint["url"]
+        ):
+            value.pop("cover_advice", None)
     if path in ("/mcp", "/mcp/demo"):
         if isinstance(value.get("error"), dict):
             raise RpcError(value["error"]["code"], value["error"]["message"])
