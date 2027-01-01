@@ -1117,10 +1117,11 @@ class AsyncMcp:
 class AsyncClient:
     def __init__(
         self,
-        api_key: str,
+        api_key: str = "",
         *,
         origin: str = "https://api.pereval.dating",
         commerce_key: str = "",
+        mcp_key: str = "",
         webhook_secret: str = "",
         timeout: float = 20,
         transport: AsyncSender | httpx.AsyncBaseTransport | None = None,
@@ -1129,7 +1130,7 @@ class AsyncClient:
     ):
         if timeout <= 0:
             raise ValueError("Invalid timeout")
-        self._protocol = Protocol(api_key, origin, commerce_key)
+        self._protocol = Protocol(api_key, origin, commerce_key, mcp_key)
         self.webhooks = Webhooks(webhook_secret)
         self._logger = logger
         self._timeout = timeout

@@ -157,10 +157,12 @@ def _segment(value: str) -> str:
 
 
 class Protocol:
-    def __init__(self, api_key: str, origin: str, commerce_key: str):
+    def __init__(self, api_key: str, origin: str, commerce_key: str, mcp_key: str):
         u = urlsplit(origin)
         if (
-            not api_key.strip()
+            (not api_key.strip() and not mcp_key.strip())
+            or "\n" in mcp_key
+            or "\r" in mcp_key
             or "\r" in api_key
             or "\n" in api_key
             or u.scheme != "https"
@@ -170,9 +172,10 @@ class Protocol:
             or u.fragment
             or u.path not in ("", "/")
         ):
-            raise ValueError("Expected an API key and HTTPS origin")
+            raise ValueError("Expected an API or MCP key and HTTPS origin")
         self._origin = origin.rstrip("/")
         self._key = api_key
+        self._mcp_key = mcp_key
         self._commerce = commerce_key
 
     def build(
@@ -187,7 +190,10 @@ class Protocol:
         if path not in ("/healthz", "/readyz", "/mcp/demo") and not path.startswith(
             "/v2/media/video/"
         ):
-            fields["Authorization"] = "Bearer " + self._key
+            key = self._mcp_key if path == "/mcp" else self._key
+            if not key.strip():
+                raise ValueError("Missing MCP key" if path == "/mcp" else "Missing API key")
+            fields["Authorization"] = "Bearer " + key
         paid = path in (_SUPERLIKES, _SUPERLIKES + "/resolve")
         if paid:
             ref = (headers or {}).get("X-Action-Ref")
