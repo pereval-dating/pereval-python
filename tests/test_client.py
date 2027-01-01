@@ -24,7 +24,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             r.headers.get("authorization"),
             None
             if probe or path == "/mcp/demo" or path.startswith("/v2/media/video/")
-            else "Bearer partner",
+            else "Bearer mcp-test" if path == "/mcp" else "Bearer partner",
         )
         self.assertEqual(
             r.headers.get("x-commerce-key"),
@@ -76,7 +76,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
 
     def test_sync(self):
         with Client(
-            "partner", commerce_key="shop", transport=httpx.MockTransport(self.handler)
+            "partner", commerce_key="shop", mcp_key="mcp-test", transport=httpx.MockTransport(self.handler)
         ) as c:
             for g, m, args in fixture("calls"):
                 getattr(getattr(c, g), m)(*args)
@@ -84,7 +84,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
 
     async def test_async(self):
         async with AsyncClient(
-            "partner", commerce_key="shop", transport=httpx.MockTransport(self.handler)
+            "partner", commerce_key="shop", mcp_key="mcp-test", transport=httpx.MockTransport(self.handler)
         ) as c:
             for g, m, args in fixture("calls"):
                 await getattr(getattr(c, g), m)(*args)
@@ -142,7 +142,7 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         with self.assertRaises(ValueError):
             Client("partner", origin="http://example.org")
         with Client(
-            "partner",
+            mcp_key="mcp-test",
             transport=httpx.MockTransport(
                 lambda r: httpx.Response(
                     200, json={"error": {"code": -1, "message": "bad"}}
@@ -151,6 +151,15 @@ class Tests(unittest.IsolatedAsyncioTestCase):
         ) as c:
             with self.assertRaises(RpcError):
                 c.mcp.call("method")
+
+    def test_no_credential_fallback(self):
+        transport = httpx.MockTransport(lambda r: self.fail("unexpected request"))
+        with Client("rest", transport=transport) as client:
+            with self.assertRaisesRegex(ValueError, "Missing MCP key"):
+                client.mcp.call("tools/list")
+        with Client(mcp_key="agent", transport=transport) as client:
+            with self.assertRaisesRegex(ValueError, "Missing API key"):
+                client.capabilities.get()
 
     def test_webhooks(self):
         hooks = Webhooks("test")
