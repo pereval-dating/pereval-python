@@ -13,7 +13,7 @@ def profile(name, gender):
     return dict(
         display_name=name,
         gender=gender,
-        birth_year=now.year - 31,
+        birth_date=f"{now.year - 31}-03-20",
         age_min=25,
         age_max=40,
         languages=["en"],
@@ -24,7 +24,7 @@ def profile(name, gender):
             given_at=now.isoformat(),
             text_version="2026-10-24",
         ),
-        photos=["https://example.com/" + name + ".jpg"],
+        photos=["https://pereval.dating/sandbox/6.png"],
     )
 
 
@@ -32,8 +32,8 @@ async def run(a, b):
     caps = a.capabilities.get()
     other = await b.capabilities.get()
     for info in (caps, other):
-        if info["mode"] != "sandbox" or info["protocol_version"] != "1.0.1":
-            raise RuntimeError("Expected sandbox protocol 1.0.1")
+        if info["mode"] != "sandbox" or info["protocol_version"] != "2.0.0":
+            raise RuntimeError("Expected sandbox protocol 2.0.0")
     a.health.ready()
     assert "en" in (await b.languages.list())["translated"]
     alice, bob = str(uuid4()), str(uuid4())
@@ -45,6 +45,13 @@ async def run(a, b):
         )
         assert batch["items"][0]["network_id"] == x["network_id"]
         assert (await b.members.touch_batch([bob]))["updated"] == 1
+        for attempt in range(20):
+            if a.members.status(alice)["visible"] and (await b.members.status(bob))["visible"]:
+                break
+            if attempt < 19:
+                await asyncio.sleep(3)
+        else:
+            raise RuntimeError("Sandbox profiles are not visible")
         assert any(
             p["network_id"] == y["network_id"] for p in a.feed.list(alice)["items"]
         )

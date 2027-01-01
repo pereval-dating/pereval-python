@@ -152,6 +152,36 @@ class Tests(unittest.IsolatedAsyncioTestCase):
             with self.assertRaises(RpcError):
                 c.mcp.call("method")
 
+    async def test_async_dedicated_mcp_key(self):
+        requests = []
+
+        def send(request):
+            requests.append((request.url.path, request.headers.get("authorization")))
+            return httpx.Response(200, json={"jsonrpc": "2.0", "id": 1, "result": {}})
+
+        async with AsyncClient(mcp_key="agent", transport=httpx.MockTransport(send)) as agent:
+            await agent.mcp.call("tools/list")
+            await agent.mcp.demo("tools/list")
+            with self.assertRaisesRegex(ValueError, "Missing API key"):
+                await agent.capabilities.get()
+        async with AsyncClient("rest", transport=httpx.MockTransport(send)) as client:
+            with self.assertRaisesRegex(ValueError, "Missing MCP key"):
+                await client.mcp.call("tools/list")
+        self.assertEqual(requests, [("/mcp", "Bearer agent"), ("/mcp/demo", None)])
+
+    def test_rejected_mcp_call_is_not_retried_with_rest_key(self):
+        keys = []
+
+        def send(request):
+            keys.append(request.headers.get("authorization"))
+            return httpx.Response(401, json={"error": "unauthorized"})
+
+        with Client("rest", mcp_key="agent", transport=httpx.MockTransport(send)) as client:
+            with self.assertRaises(ApiError) as failure:
+                client.mcp.call("tools/list")
+            self.assertEqual(failure.exception.status, 401)
+        self.assertEqual(keys, ["Bearer agent"])
+
     def test_no_credential_fallback(self):
         transport = httpx.MockTransport(lambda r: self.fail("unexpected request"))
         with Client("rest", transport=transport) as client:
